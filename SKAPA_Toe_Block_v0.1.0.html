@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="light" />
+<title>SKAPA 근고블록 검토 v0.1.0</title>
+<style>
+:root{--navy-950:#06172d;--navy-900:#0a2342;--navy-800:#10345f;--blue-700:#1555a5;--blue-600:#1769cf;--blue-500:#2c82e8;--blue-100:#eaf4ff;--cyan-400:#38bdf8;--ink:#172033;--muted:#687386;--line:#dfe6ef;--line-strong:#c8d3e1;--surface:#fff;--canvas:#f3f6fa;--success:#0b8a66;--warning:#b66805;--danger:#c23b3b;--shadow:0 10px 30px rgba(22,48,82,.08);--radius:16px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);background:var(--canvas);font-family:"Pretendard","Noto Sans KR","Malgun Gothic",Arial,sans-serif;font-size:16px;line-height:1.55}button,input,select{font:inherit}button{cursor:pointer}.app-shell{min-height:100vh;display:grid;grid-template-columns:310px minmax(0,1fr)}
+.sidebar{position:sticky;top:0;height:100vh;padding:28px 24px 22px;color:#fff;background:radial-gradient(circle at 14% 10%,rgba(56,189,248,.18),transparent 25%),linear-gradient(180deg,var(--navy-900),var(--navy-950));display:flex;flex-direction:column;overflow:hidden}.brand{width:100%;height:78px;margin:0 0 24px;display:flex;align-items:center}.brand img{width:100%;height:auto;display:block}.nav-kicker{margin:0 8px 15px;color:#d9ebfb;font-size:17px;font-weight:900;letter-spacing:-.015em;display:flex;align-items:center;gap:9px}.nav-kicker-icon{width:30px;height:30px;border:1px solid rgba(126,192,249,.30);border-radius:9px;color:#75c7ff;background:rgba(44,130,232,.13);display:inline-flex;align-items:center;justify-content:center;font-size:16px}.nav-list{display:grid;gap:7px}.nav-item{width:100%;min-height:50px;padding:11px 12px;border:1px solid transparent;border-radius:11px;color:#a9bdd2;background:transparent;display:flex;align-items:center;gap:11px;text-align:left;transition:.18s ease;font-size:13px;font-weight:700;line-height:1.35}.nav-item:hover{background:rgba(255,255,255,.055);color:#fff}.nav-item.active{color:#fff;background:linear-gradient(135deg,rgba(44,130,232,.30),rgba(56,189,248,.10));border-color:rgba(123,190,255,.24);box-shadow:inset 3px 0 0 #54b9ff}.nav-item.updating{color:#7189a3}.nav-step{width:27px;height:27px;flex:0 0 27px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.16);border-radius:7px;color:inherit;font-size:12px;font-weight:800}.sidebar-note{margin-top:auto;padding:14px;border:1px solid rgba(255,255,255,.1);border-radius:12px;color:#9cb2c8;background:rgba(255,255,255,.035);font-size:12px}.sidebar-note strong{display:block;margin-bottom:4px;color:#d7e7f7;font-size:13px}.version-chip{display:inline-flex;margin-top:12px;padding:5px 9px;border-radius:999px;color:#bfe5ff;background:rgba(56,189,248,.12);font-size:11px;font-weight:700;letter-spacing:.04em}
+.main{min-width:0;padding-bottom:40px}.topbar{height:72px;padding:0 36px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.93);backdrop-filter:blur(10px);display:flex;align-items:center}.breadcrumb{color:var(--muted);font-size:14px}.breadcrumb b{color:var(--navy-800)}
+.content{max-width:1540px;margin:0 auto;padding:32px 36px 0}.hero{position:relative;padding:30px 32px;border-radius:18px;color:#fff;background:linear-gradient(115deg,rgba(8,37,71,.96),rgba(19,82,151,.94)),var(--navy-900);box-shadow:0 14px 32px rgba(14,57,105,.15);overflow:hidden}.hero:before,.hero:after{content:"";position:absolute;right:-90px;width:420px;height:110px;border:1px solid rgba(255,255,255,.12);border-radius:50%;transform:rotate(-7deg)}.hero:before{top:4px}.hero:after{top:62px;right:-35px;border-color:rgba(56,189,248,.16)}.hero-kicker{position:relative;z-index:1;margin-bottom:7px;color:#8ed4ff;font-size:13px;font-weight:800;letter-spacing:.12em}.hero h1{position:relative;z-index:1;margin:0;font-size:31px;line-height:1.25;letter-spacing:-.025em}.hero p{position:relative;z-index:1;max-width:820px;margin:10px 0 0;color:#c2d9ef;font-size:15px}.hero-badge{position:absolute;z-index:1;right:30px;bottom:27px;padding:9px 13px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(4,26,52,.35);color:#d7efff;font-size:13px}
+.workspace{margin-top:22px;display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:22px;align-items:start}.card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}.card-header{min-height:70px;padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}.card-title-wrap{display:flex;align-items:center;gap:12px}.section-icon{width:35px;height:35px;border-radius:9px;color:var(--blue-700);background:var(--blue-100);display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:900}.card h2{margin:0;color:var(--navy-900);font-size:18px;letter-spacing:-.015em}.card-subtitle{margin-top:3px;color:var(--muted);font-size:13px}.card-body{padding:22px}.section-label{margin-bottom:11px;color:var(--navy-800);font-size:14px;font-weight:800}.divider{height:1px;margin:22px 0;background:var(--line)}
+.selector-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.selector{min-height:82px;padding:14px;border:1px solid var(--line-strong);border-radius:11px;color:#53657b;background:#f9fbfd;text-align:left;transition:.16s ease}.selector:hover:not(:disabled){border-color:#9bc6ef;transform:translateY(-1px)}.selector.active{color:var(--navy-900);border-color:#8dc2f2;background:linear-gradient(135deg,#eef7ff,#f8fcff);box-shadow:inset 3px 0 0 var(--blue-500)}.selector b{display:block;color:inherit;font-size:15px}.selector span{display:block;margin-top:4px;color:#7a8798;font-size:12px;line-height:1.4}.selector:disabled{cursor:not-allowed;opacity:.5}.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field.full{grid-column:1/-1}.field label{display:flex;justify-content:space-between;margin-bottom:7px;color:#4d5a6c;font-size:13px;font-weight:700}.field input,.field select{width:100%;height:46px;padding:0 13px;border:1px solid var(--line-strong);border-radius:9px;outline:none;color:var(--ink);background:#fff;font-size:15px;transition:border-color .16s ease,box-shadow .16s ease}.field input{text-align:right}.field input:focus,.field select:focus{border-color:var(--blue-500);box-shadow:0 0 0 3px rgba(44,130,232,.12)}.unit{color:#8a95a5;font-size:12px;font-weight:600}.input-help{margin:12px 2px 0;color:var(--muted);font-size:12px}.hidden{display:none!important}
+.actions{margin-top:20px;display:flex;gap:10px}.btn{min-height:45px;padding:0 17px;border:1px solid transparent;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:800;transition:transform .15s ease,box-shadow .15s ease}.btn:hover{transform:translateY(-1px)}.btn-primary{flex:1;color:#fff;background:linear-gradient(135deg,var(--blue-600),#1254aa);box-shadow:0 7px 16px rgba(23,105,207,.20)}#calculate{min-height:52px;font-size:16px;letter-spacing:-.01em}.btn-secondary{color:#40506a;border-color:var(--line-strong);background:#fff}.btn-soft{color:var(--blue-700);border-color:#cfe5fb;background:#f0f7ff}.validation{min-height:20px;margin-top:11px;color:var(--danger);font-size:13px;font-weight:700}.validation.dirty{color:var(--warning)}
+.result-card .card-body{padding:0}.result-tools{display:flex;gap:8px}.summary-strip{padding:18px 22px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#f5faff,#fbfdff);display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.summary-item{padding:11px 13px;border-left:3px solid #b9d8f7;min-width:0}.summary-item:first-child{border-left-color:var(--blue-500)}.summary-label{color:var(--muted);font-size:12px}.summary-value{margin-top:4px;color:var(--navy-900);font-size:18px;font-weight:900;white-space:nowrap}.summary-value small{color:#6d7a8e;font-size:12px;font-weight:700}.result-content{padding:22px}.view-tabs{display:flex;gap:8px;margin-bottom:16px}.view-tab{padding:9px 13px;border:1px solid var(--line-strong);border-radius:8px;color:#607089;background:#fff;font-size:13px;font-weight:800}.view-tab.active{color:#fff;border-color:var(--blue-600);background:var(--blue-600)}.view-panel{display:none}.view-panel.active{display:block}.table-title{margin-bottom:10px;color:var(--navy-800);font-size:14px;font-weight:900}.table-wrap{overflow:auto}table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:13px}th{padding:11px 8px;color:#41526a;background:#edf3f8;border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong);font-weight:800;text-align:center}th:first-child{border-left:1px solid var(--line-strong);border-radius:8px 0 0}th:last-child{border-right:1px solid var(--line-strong);border-radius:0 8px 0 0}td{height:47px;padding:9px;border-bottom:1px solid var(--line);color:#49576a;background:#fff;vertical-align:middle;text-align:right}td:first-child{border-left:1px solid var(--line);text-align:left}td:last-child{border-right:1px solid var(--line)}tbody tr.highlight td{background:#f0f8ff}.value-cell{color:var(--blue-700);font-weight:900;white-space:nowrap}.badge{display:inline-flex;padding:4px 7px;border-radius:999px;font-size:11px;font-weight:900}.badge.primary{color:#0c5fae;background:#e9f5ff}.badge.muted{color:#6e7b8b;background:#eef2f5}.badge.success{color:#087758;background:#e8f7f2}.badge.warning{color:#9b5a05;background:#fff3df}.middle-box{margin-top:15px;padding:15px 17px;border:1px solid #d8e7f5;border-radius:11px;color:#51657a;background:#f5faff;font-size:13px;line-height:1.65}.middle-box strong{color:var(--navy-800)}
+@page{size:A4 portrait;margin:13mm}@media print{body{min-width:0;background:#fff;font-size:10px}.app-shell{display:block}.sidebar,.topbar,.hero,.input-card,.result-tools,.view-tabs,.notice-card,.toast{display:none!important}.main,.content{margin:0;padding:0;max-width:none}.workspace{display:block;margin:0}.card{border:0;box-shadow:none}.card-header{padding:0 0 12px}.card-header:before{content:"SKAPA 근고블록 검토";display:block;color:#0a2342;font-size:18px;font-weight:900}.card-title-wrap{display:none}.summary-strip{padding:10px 0;background:#f5f7fa}.result-content{padding:14px 0}.view-panel{display:none!important}.view-panel:first-of-type{display:block!important}}
+.spec-title{margin-top:18px}
+.calculation-section{margin-top:16px;padding:15px;border:1px solid var(--line-strong);border-radius:11px;background:#f9fbfd;break-inside:avoid}
+.calculation-section h3,.adoption-result h3{margin:0;color:var(--navy-900);font-size:15px}
+.calculation-rule{margin:8px 0;color:var(--navy-800)}
+.calculation-range{margin:0 0 10px;color:var(--muted);font-size:13px}
+.depth-summary :is(th,td)+:is(th,td),.calculation-values :is(th,td)+:is(th,td){border-left:1px solid var(--line-strong)}
+.depth-summary th:first-child{width:10%}
+.depth-summary th:nth-child(2){width:26%}
+.depth-summary td:first-child{text-align:center}
+.depth-summary td:nth-child(2){text-align:left}
+.calculation-values th:first-child,.calculation-values td:first-child{width:13%}
+.calculation-values th:last-child,.calculation-values td:last-child{width:24%}
+.calculation-values td{height:auto;padding:7px 8px}
+.calculation-values td:nth-child(2){text-align:left}
+.calculation-values td:last-child{font-variant-numeric:tabular-nums}
+.substitution{margin:12px 0 0;color:var(--navy-800);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.calculation-total{margin:3px 0 0;color:var(--blue-700);font-weight:900}
+.adoption-result{margin-top:18px;padding:16px 18px;border:1px solid #bfd8f4;border-left:5px solid var(--blue-600);border-radius:11px;background:#edf6ff;break-inside:avoid}
+.adoption-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.adoption-dimensions{margin:6px 0 0;color:var(--navy-900);font-size:22px;font-weight:900}
+.adoption-detail{margin:4px 0 0;color:var(--muted);font-size:13px}
+.block-figure{margin:14px 0 0;padding:12px 8px 5px;border:1px solid #bfd8f4;border-radius:10px;background:#f9fbff}
+.block-figure canvas{display:block;width:100%;max-width:560px;height:auto;margin:auto}
+.block-figure figcaption{text-align:center;color:var(--muted);font-size:12px}
+.calculation-toast{position:fixed;z-index:5;inset:auto 24px 24px auto;max-width:calc(100% - 48px);padding:12px 20px;border-radius:10px;background:var(--navy-900);color:#fff;box-shadow:0 5px 20px #0a234240;font-weight:800}
+.calculation-toast:empty{display:none}
+@media print{.calculation-toast{display:none!important}}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.section-heading .section-label{display:flex;align-items:center;gap:8px;margin:0;font-size:16px}
+.input-heading-icon{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--blue-100);color:var(--blue-700);font-size:16px;line-height:1}
+.section-heading .btn{min-height:34px}
+.section-add{margin-bottom:18px}
+.nav-item{text-decoration:none}
+@media screen and (max-width:1380px){
+  .app-shell{grid-template-columns:clamp(200px,20vw,280px) minmax(0,1fr)}
+  .sidebar{padding-inline:16px}
+  .content{padding-inline:24px}
+}
+@media screen and (max-width:1180px){
+  .workspace{gap:14px}
+  .card-header,.card-body,.result-content{padding-inline:14px}
+  .card-header{flex-wrap:wrap;gap:8px}
+  .meta-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .actions{flex-wrap:wrap}
+}
+@media screen and (max-width:1000px){
+  .app-shell{display:block}
+  .sidebar{position:static;height:auto;padding:16px}
+  .brand{max-width:200px}
+  .nav-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .sidebar-note{display:none}
+  .topbar{height:54px;padding-inline:16px}
+  .content{padding:16px 16px 0}
+}
+@media screen and (max-width:700px){
+  .workspace{grid-template-columns:minmax(0,1fr)}
+  .hero-badge{position:static;display:inline-block;margin-top:10px}
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar"><div class="brand"><img src="data:image/png;base64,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" alt="SKAPA · SeKwang Automated Port Analysis" /></div><div class="nav-kicker"><span class="nav-kicker-icon">▦</span><span>기본제원검토</span></div><nav class="nav-list" aria-label="기본제원검토 모듈"><a class="nav-item" href="SKAPA_DesignTide_v3.3.0.html"><span class="nav-step">01</span><span>설계고조위 검토</span></a><a class="nav-item" href="SKAPA_Crest_Height_v0.3.9.html"><span class="nav-step">02</span><span>마루높이 검토</span></a><a class="nav-item" href="SKAPA_Breaking_Zone_v0.1.8.html"><span class="nav-step">03</span><span>쇄파대 검토</span></a><a class="nav-item" href="SKAPA_Armor_Weight_v0.4.3.html"><span class="nav-step">04</span><span>피복재 소요질량 검토</span></a><button class="nav-item updating" type="button" disabled><span class="nav-step">05</span><span>세굴방지공 검토(업데이트중)</span></button><a class="nav-item active" href="SKAPA_Toe_Block_v0.1.0.html" aria-current="page"><span class="nav-step">06</span><span>근고블록 검토</span></a><button class="nav-item updating" type="button" disabled><span class="nav-step">07</span><span>안벽축조한계 검토(업데이트중)</span></button></nav><div class="sidebar-note"><span class="version-chip">VERSION 0.1.0</span></div></aside>
+<main class="main">
+  <header class="topbar"><div class="breadcrumb">SKAPA &nbsp;/&nbsp; 기본제원검토 &nbsp;/&nbsp; <b>06 근고블록 검토</b></div></header>
+  <div class="content">
+    <section class="hero">
+      <div class="hero-kicker">Basic Specification Review - Module 06 - Toe Block</div>
+      <h1>근고블록 검토</h1>
+      <p>구간별 근고블록 소요두께를 산정하고 적용 제원과 비교합니다.</p>
+      <div class="hero-badge">직립·혼성제</div>
+    </section>
+    <section class="workspace">
+      <article class="card input-card">
+        <div class="card-header">
+          <div class="card-title-wrap"><span class="section-icon">∠</span><div><h2>검토조건 입력</h2><div class="card-subtitle">구간별 설계조건 및 적용 제원</div></div></div>
+          <button class="btn btn-soft" type="button" id="example">예제 불러오기</button>
+        </div>
+        <form class="card-body" id="inputs">
+          <div id="sections"></div>
+          <button class="btn btn-soft section-add" type="button" id="addSection">+ 구간 추가</button>
+          <div class="section-heading"><h3 class="section-label"><span class="input-heading-icon" aria-hidden="true">▦</span>실제 설계적용</h3></div>
+          <div class="meta-grid">
+            <div class="field"><label for="width">폭 B <span class="unit">m</span></label><input id="width" type="number" min="0" step="0.1" required></div>
+            <div class="field"><label for="length">길이 L <span class="unit">m</span></label><input id="length" type="number" min="0" step="0.1" required></div>
+            <div class="field"><label for="thickness">두께 T <span class="unit">m</span></label><input id="thickness" type="number" min="0" step="0.1" required></div>
+            <div class="field"><label for="type">블록 형식</label><select id="type"><option>유공형</option><option>무공형</option></select></div>
+          </div>
+          <div class="actions"><button class="btn btn-secondary" type="reset">초기화</button><button class="btn btn-primary" type="button" id="calculate">근고블록 검토 실행</button></div>
+          <div class="validation" id="validation" role="alert"></div>
+        </form>
+      </article>
+      <article class="card result-card">
+        <div class="card-header">
+          <div class="card-title-wrap"><span class="section-icon">≋</span><div><h2>근고블록 검토결과</h2><div class="card-subtitle">구간별 산정 및 두께 비교</div></div></div>
+          <div class="result-tools"><button class="btn btn-primary" type="button" id="printReport" disabled>인쇄 / PDF</button></div>
+        </div>
+        <div class="result-content">
+          <p id="status" role="status">검토조건 입력 후 검토를 실행하세요.</p>
+          <div id="results" hidden>
+            <div class="table-title">구간별 소요두께</div>
+            <div class="table-wrap"><table class="depth-summary"><thead><tr><th scope="col">번호</th><th scope="col">구간</th><th scope="col">h (m)</th><th scope="col">h′ (m)</th><th scope="col"><math><mfrac><mi>h′</mi><mi>h</mi></mfrac></math></th><th scope="col">t (m)</th></tr></thead><tbody id="depthRows"></tbody></table></div>
+            <div id="formula"></div>
+          </div>
+          <div class="table-title spec-title">계산서 참조 규격</div>
+          <div class="table-wrap"><table><thead><tr><th scope="col">소요두께 (m)</th><th scope="col">B × L × T (m)</th><th scope="col">유공형 (t/개)</th><th scope="col">무공형 (t/개)</th></tr></thead><tbody id="specRows"></tbody></table></div>
+          <section class="adoption-result" id="comparison" aria-labelledby="adoptionTitle" hidden>
+            <div class="adoption-heading"><h3 id="adoptionTitle">적용 제원 (B × L × T)</h3><span id="adoptionStatus" class="badge"></span></div>
+            <p class="adoption-dimensions" id="adoptionDimensions"></p>
+            <p class="adoption-detail" id="adoptionBasis"></p>
+            <p class="adoption-detail" id="adoptionReference"></p>
+            <figure class="block-figure">
+              <canvas id="blockDrawing" width="1120" height="640" role="img" aria-labelledby="adoptionDimensions drawingCaption"></canvas>
+              <figcaption id="drawingCaption">근고블록 등각투영 개략도 · 축척 없음</figcaption>
+            </figure>
+          </section>
+          <div class="middle-box">
+            <strong>첨부 계산서 3.1.4 · 항만 및 어항 설계기준(2014 상권, p. 781 인용)</strong><br>
+            설치수심이 설계파고의 2배 이내이면 수리모형실험 등으로 기능과 안정성을 확인해야 합니다.
+            계산서는 외해측 2개 이상, 내해측 1개 이상 설치와 유공형의 개구율 약 10%를 권장하며, 피복재와 블록의 단차를 줄일 것을 제시합니다.
+          </div>
+        </div>
+      </article>
+    </section>
+  </div>
+</main>
+</div>
+<div class="calculation-toast" id="calculationToast" role="status"></div>
+<script>
+"use strict";
+
+const byId = id => document.getElementById(id);
+const sections = [];
+let nextSectionNumber = 2;
+let toastTimer;
+let toastAnimation;
+const specs = [
+  [2.5, 1.5, 0.8, 6.23, 6.90],
+  [3.0, 2.5, 1.0, 15.64, 17.25],
+  [4.0, 2.5, 1.2, 24.84, 27.60],
+  [5.0, 2.5, 1.4, 37.03, 40.25],
+  [5.0, 2.5, 1.6, 42.32, 46.00],
+  [5.0, 2.5, 1.8, 47.61, 51.75],
+  [5.0, 2.5, 2.0, 52.90, 57.50],
+  [5.0, 2.5, 2.2, 58.19, 63.25],
+];
+
+function numberField(id, label, minimum = "") {
+  return `<div class="field"><label for="${id}">${label} <span class="unit">m</span></label>
+    <input id="${id}" type="number" step="any" ${minimum} required></div>`;
+}
+
+function appendSection(id, name, removable = true) {
+  const panel = document.createElement("section");
+  panel.setAttribute("aria-labelledby", id + "-title");
+  panel.innerHTML = `
+    <div class="section-heading">
+      <h3 class="section-label" id="${id}-title"><span class="input-heading-icon" aria-hidden="true">${id === "replacement" ? "▱" : "▤"}</span>${name}</h3>
+      ${removable ? `<button class="btn btn-secondary" type="button" aria-label="${name} 삭제">삭제</button>` : ""}
+    </div>
+    <div class="meta-grid">
+      <div class="field"><label for="${id}-location">설치 위치</label><select id="${id}-location"><option value="trunk">제간부</option><option value="head">제두부</option></select></div>
+      ${numberField(id + "-wave", "설계파고 H⅓", 'min="0"')}
+      ${numberField(id + "-water", "약최고고조위 (DL)")}
+      ${numberField(id + "-mound", "마운드고 (DL)")}
+      ${numberField(id + "-seabed", "원지반고 (DL)")}
+    </div><div class="divider"></div>`;
+  const section = {id, name};
+  sections.push(section);
+  byId("sections").append(panel);
+
+  panel.querySelector("button")?.addEventListener("click", () => {
+    sections.splice(sections.indexOf(section), 1);
+    panel.remove();
+    clearResults("구간이 삭제되었습니다. 검토를 다시 실행하세요.");
+    byId("addSection").focus();
+  });
+}
+
+function resetSections() {
+  byId("sections").replaceChildren();
+  sections.length = 0;
+  nextSectionNumber = 2;
+  appendSection("general", "일반구간", false);
+}
+
+const format = (value, digits = 3) => value.toFixed(digits);
+const number = id => byId(id).valueAsNumber;
+const dims = (values, digits) => values.slice(0, 3).map(value => digits === undefined ? value : format(value, digits)).join(" × ");
+const meets = (actual, required) => actual >= required || required - actual <= 8 * Number.EPSILON * required;
+
+function renderSpecs(candidate) {
+  byId("specRows").innerHTML = specs.map(row => `
+    <tr class="${row === candidate ? "highlight" : ""}"><td>${format(row[2], 1)} 이하</td>
+    <td>${dims(row, 1)}</td><td>${format(row[3], 2)}</td><td>${format(row[4], 2)}</td></tr>`).join("");
+}
+
+function clearResults(message = "검토조건 입력 후 검토를 실행하세요.") {
+  clearTimeout(toastTimer);
+  toastAnimation?.cancel();
+  byId("calculationToast").textContent = "";
+  byId("results").hidden = true;
+  byId("comparison").hidden = true;
+  byId("printReport").disabled = true;
+  byId("status").textContent = message;
+  byId("validation").textContent = "";
+  renderSpecs();
+}
+
+function showCalculationToast(message) {
+  const toast = byId("calculationToast");
+  toast.textContent = message;
+  const duration = 3500;
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    toastAnimation = toast.animate([
+      {transform: "translateY(calc(100% + 26px))", easing: "cubic-bezier(.16,.82,.32,1)"},
+      {transform: "translateY(-12px)", offset: 0.12, easing: "ease-out"},
+      {transform: "translateY(3px)", offset: 0.17, easing: "ease-in-out"},
+      {transform: "translateY(0)", offset: 0.21},
+      {transform: "translateY(0)", offset: 0.86, easing: "ease-in"},
+      {transform: "translateY(calc(100% + 26px))"},
+    ], {duration, fill: "forwards"});
+  }
+  toastTimer = setTimeout(() => {
+    toast.textContent = "";
+    toastAnimation?.cancel();
+  }, duration);
+}
+
+function calculateSection({id, name}) {
+  const wave = number(id + "-wave");
+  const water = number(id + "-water");
+  const seabed = number(id + "-seabed");
+  const mound = number(id + "-mound");
+  const h = water - seabed;
+  const moundDepth = water - mound;
+  const head = byId(id + "-location").value === "head";
+  const coefficient = head ? 0.21 : 0.18;
+  if (![wave, h, moundDepth].every(Number.isFinite) || wave <= 0 || h <= 0 || moundDepth <= 0) {
+    throw new Error(`${name}의 설계파고와 두 수심은 유한한 양수여야 합니다.`);
+  }
+  const ratio = moundDepth / h;
+  const applicable = Number.isFinite(ratio) && meets(1, ratio) && meets(ratio, 0.4);
+  const thickness = applicable ? coefficient * ratio ** -0.787 * wave : null;
+  if (applicable && !Number.isFinite(thickness)) throw new Error(`${name} 소요두께가 계산 범위를 초과합니다.`);
+  return {name, water, seabed, mound, h, moundDepth, ratio, head, coefficient, wave, thickness};
+}
+
+function renderCalculation(row, index) {
+  const {name, water, seabed, mound, h, moundDepth, ratio, head, coefficient, wave, thickness} = row;
+  const detail = (value, digits = 3) => value.toLocaleString("en-US", {
+    useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: 12,
+  });
+  const elevation = value => value < 0 ? `(${detail(value)})` : detail(value);
+  const values = [
+    ["t", "근고블록 소요두께", thickness === null ? "산정 보류" : `${format(thickness, 4)} m`],
+    ["d<sub>f</sub>", `설치 위치에 따른 계수 · 제간부 0.18 / 제두부 0.21 · 적용 ${head ? "제두부" : "제간부"}`, format(coefficient, 2)],
+    ["h", `설계수심 · 약최고고조위 − 원지반고<br>= ${detail(water)} − ${elevation(seabed)}`, `${detail(h)} m`],
+    ["h′", `블록을 제외한 기초 마운드 마루수심 · 약최고고조위 − 마운드고<br>= ${detail(water)} − ${elevation(mound)}`, `${detail(moundDepth)} m`],
+    ["H<sub>1/3</sub>", "설계파고", `${detail(wave, 2)} m`],
+    ["h′/h", `수심비<br>= ${detail(moundDepth)} ÷ ${detail(h)}`, format(ratio, 4)],
+  ];
+  return `
+    <section class="calculation-section">
+      <h3>${index + 1}. ${name} 소요두께 계산</h3>
+      <div class="calculation-rule">
+        <math display="block">
+          <mfrac><mi>t</mi><msub><mi>H</mi><mn>1/3</mn></msub></mfrac><mo>=</mo>
+          <msub><mi>d</mi><mi>f</mi></msub><mo>×</mo>
+          <msup><mrow><mo>(</mo><mfrac><mi>h′</mi><mi>h</mi></mfrac><mo>)</mo></mrow><mn>−0.787</mn></msup>
+        </math>
+      </div>
+      <p class="calculation-range">적용범위 <math><mn>0.4</mn><mo>≤</mo><mfrac><mi>h′</mi><mi>h</mi></mfrac><mo>≤</mo><mn>1.0</mn></math></p>
+      <table class="calculation-values">
+        <thead><tr><th scope="col">기호</th><th scope="col">정의 및 산정 근거</th><th scope="col">적용값</th></tr></thead>
+        <tbody>${values.map(([symbol, definition, value]) => `<tr><td>${symbol}</td><td>${definition}</td><td>${value}</td></tr>`).join("")}</tbody>
+      </table>
+      ${thickness === null ? '<p class="substitution">산정식 적용범위를 벗어나 소요두께 산정을 보류합니다.</p>' : `
+        <div class="substitution"><strong>수치 대입</strong>
+          <math display="block">
+            <mi>t</mi><mo>=</mo><mn>${format(coefficient, 2)}</mn><mo>×</mo>
+            <msup><mrow><mo>(</mo><mfrac><mn>${detail(moundDepth)}</mn><mn>${detail(h)}</mn></mfrac><mo>)</mo></mrow><mn>−0.787</mn></msup>
+            <mo>×</mo><mn>${detail(wave, 2)}</mn>
+          </math>
+        </div>
+        <p class="calculation-total">t = ${format(thickness, 4)} m</p>`}
+    </section>`;
+}
+
+function drawBlock([width, length, thickness], hollow) {
+  const canvas = byId("blockDrawing");
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, 560, 320);
+  ctx.lineJoin = "round";
+  const project = (b, l, t) => [300 + (b - l) * Math.sqrt(3) / 2, 265 - (b + l) / 2 - t];
+  const top = (b, l) => project(b, l, 56);
+  const face = (points, fill, stroke = "#36546f") => {
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    for (const point of points.slice(1)) ctx.lineTo(...point);
+    if (fill) {
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  };
+  const leftBase = project(0, 225, 0);
+  const rightBase = project(140, 0, 0);
+  const frontBase = project(0, 0, 0);
+  face([top(0, 225), top(0, 0), frontBase, leftBase], "#9db4ca");
+  face([top(0, 0), top(140, 0), rightBase, frontBase], "#7594af");
+  face([top(0, 0), top(140, 0), top(140, 225), top(0, 225)], "#dbe8f2");
+  function drawOpening(start, end) {
+    const corners = [top(48, start), top(92, start), top(92, end), top(48, end)];
+    const interior = [project(92, start, 34), project(92, end, 34), project(48, end, 34)];
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(...corners[0]);
+    for (const point of corners.slice(1)) ctx.lineTo(...point);
+    ctx.closePath();
+    ctx.clip();
+    face(corners, "#405d76");
+    face([corners[1], corners[2], interior[1], interior[0]], "#8fa9c0");
+    face([corners[2], corners[3], interior[2], interior[1]], "#6e8aa4");
+    ctx.restore();
+    face([...corners, corners[0]], null);
+  }
+  if (hollow) {
+    drawOpening(49, 94);
+    drawOpening(131, 176);
+  }
+
+  function dimension(start, end, [dx, dy], label, labelOffset) {
+    const ink = "#1555a5";
+    const a = [start[0] + dx, start[1] + dy];
+    const b = [end[0] + dx, end[1] + dy];
+    face([start, a], null, ink);
+    face([end, b], null, ink);
+    face([a, b], null, ink);
+    const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    for (const [tip, direction] of [[a, angle], [b, angle + Math.PI]]) {
+      const tail = offset => [tip[0] + 10 * Math.cos(direction + offset), tip[1] + 10 * Math.sin(direction + offset)];
+      face([tip, tail(-0.4), tail(0.4)], ink, ink);
+    }
+    ctx.save();
+    ctx.translate((a[0] + b[0]) / 2 - Math.sin(angle) * labelOffset,
+      (a[1] + b[1]) / 2 + Math.cos(angle) * labelOffset);
+    ctx.rotate(angle >= Math.PI / 2 ? angle - Math.PI : angle);
+    ctx.font = "700 21px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = ink;
+    ctx.fillText(label, 0, 0, 133);
+    ctx.restore();
+  }
+  dimension(leftBase, frontBase, [0, 24], `L = ${length} m`, 16);
+  dimension(frontBase, rightBase, [0, 24], `B = ${width} m`, 16);
+  dimension(top(140, 0), rightBase, [32, 0], `T = ${thickness} m`, -17);
+}
+
+byId("inputs").addEventListener("submit", event => event.preventDefault());
+byId("inputs").addEventListener("keydown", event => {
+  if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+});
+byId("calculate").addEventListener("click", () => {
+  const invalidField = Array.from(byId("inputs").elements).find(field =>
+    !field.validity.valid && !field.validity.stepMismatch
+  );
+  if (invalidField) {
+    invalidField.reportValidity();
+    return;
+  }
+  clearResults();
+  try {
+    const applied = ["width", "length", "thickness"].map(number);
+    if (!applied.every(value => Number.isFinite(value) && value > 0)) {
+      throw new Error("적용 폭·길이·두께는 양수로 입력하세요.");
+    }
+    const rows = sections.map(calculateSection);
+    const complete = rows.every(row => row.thickness !== null);
+    const governing = complete ? rows.reduce((a, b) => a.thickness >= b.thickness ? a : b) : null;
+    const candidate = governing ? specs.find(row => meets(row[2], governing.thickness)) : undefined;
+    byId("depthRows").innerHTML = rows.map((row, index) => `
+      <tr class="${row === governing ? "highlight" : ""}"><td>${index + 1}</td><td>${row.name}</td><td>${format(row.h)}</td>
+        <td>${format(row.moundDepth)}</td><td>${format(row.ratio, 4)}</td>
+        <td class="value-cell">${row.thickness === null ? "범위 밖" : format(row.thickness, 4)}</td></tr>`).join("");
+    byId("formula").innerHTML = rows.map(renderCalculation).join("");
+    const passes = governing && meets(applied[2], governing.thickness);
+    const adoptionStatus = byId("adoptionStatus");
+    adoptionStatus.className = `badge ${passes ? "success" : "warning"}`;
+    adoptionStatus.textContent = governing ? (passes ? "두께 충족" : "두께 미달") : "두께 판정 보류";
+    const blockType = byId("type").value;
+    byId("adoptionDimensions").textContent = `${dims(applied)} m (${blockType})`;
+    drawBlock(applied, blockType === "유공형");
+    byId("adoptionBasis").textContent = governing
+      ? `${governing.name} 기준 · 적용두께 ${format(applied[2], 4)} m / 소요두께 ${format(governing.thickness, 4)} m`
+      : "산정식 적용범위를 벗어난 구간이 있습니다.";
+    const reference = candidate
+      ? `참조표 최소 충족 규격 · ${dims(candidate, 1)} m`
+      : complete ? "참조표에 소요두께를 충족하는 규격이 없습니다." : "참조 규격 선정 보류";
+    byId("adoptionReference").textContent = reference;
+    byId("status").textContent = complete ? "검토 완료" : "적용범위 확인 필요";
+    renderSpecs(candidate);
+    byId("results").hidden = false;
+    byId("comparison").hidden = false;
+    byId("printReport").disabled = false;
+    showCalculationToast(complete ? "계산 완료" : "계산 완료 · 적용범위 확인 필요");
+  } catch (error) {
+    byId("validation").textContent = error.message;
+  }
+});
+
+byId("inputs").addEventListener("input", () => clearResults("입력값이 변경되었습니다. 검토를 다시 실행하세요."));
+byId("inputs").addEventListener("reset", () => {
+  resetSections();
+  clearResults();
+});
+byId("addSection").addEventListener("click", () => {
+  const sectionNumber = nextSectionNumber++;
+  const id = "section-" + sectionNumber;
+  appendSection(id, "구간 " + sectionNumber);
+  clearResults("구간이 추가되었습니다. 입력 후 검토를 실행하세요.");
+  byId(id + "-location").focus();
+});
+byId("example").addEventListener("click", () => {
+  resetSections();
+  appendSection("replacement", "준설치환 구간");
+  nextSectionNumber = 3;
+  for (const [id, seabed] of [["general", -16.1], ["replacement", -21]]) {
+    byId(id + "-wave").value = 1.2;
+    byId(id + "-water").value = 0.656;
+    byId(id + "-mound").value = -14.6;
+    byId(id + "-seabed").value = seabed;
+  }
+  byId("width").value = 2;
+  byId("length").value = 4;
+  byId("thickness").value = 0.6;
+  byId("type").selectedIndex = 0;
+  clearResults("예제를 불러왔습니다. 근고블록 검토 실행 버튼을 누르세요.");
+});
+byId("printReport").addEventListener("click", () => window.print());
+resetSections();
+renderSpecs();
+</script>
+</body>
+</html>
