@@ -76,6 +76,12 @@
 .wave-conditions th{width:58%;text-align:left}
 .wave-conditions tr:not(:first-child) th{border-top:0;border-radius:0}
 .wave-conditions tr:first-child td{border-top:1px solid var(--line-strong);border-radius:0 8px 0 0}
+.stone-comparison{margin-top:14px;break-inside:avoid}
+.stone-comparison table{min-width:0}
+.stone-comparison th:first-child{width:38%}
+.stone-comparison td{text-align:center;font-variant-numeric:tabular-nums}
+.stone-comparison .badge{font-size:13px;padding:4px 10px}
+.stone-comparison .adoption-detail{font-size:12px}
 .step-list{margin:10px 0 0;padding:0;list-style:none;counter-reset:calculation-step}
 .step-list li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line);counter-increment:calculation-step}
 .step-list li::before{content:counter(calculation-step);display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--blue-100);color:var(--blue-700);font-size:12px;font-weight:800}
@@ -104,6 +110,12 @@
 #status{margin:0 0 10px;color:var(--navy-800);font-weight:700}
 #necessity{font-weight:900;color:var(--navy-900)}
 #sectionResult .table-wrap{margin-top:12px}
+.section-comparison{margin-top:14px}
+.section-comparison table{min-width:420px}
+.section-comparison th:first-child{width:19%}
+.section-comparison td{text-align:center}
+.section-comparison img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:contain}
+.section-comparison[data-selected="berm"] :is(td,th):nth-child(2),.section-comparison[data-selected="buried"] :is(td,th):nth-child(3){background:#e3f1ff;color:var(--navy-900)}
 </style>
 </head>
 <body>
@@ -121,17 +133,17 @@
         <div class="meta-grid" id="waveFields"></div>
         <p class="field-note">파장 입력란을 비우면 설계주기와 전면수심으로 산정합니다.</p>
         <div class="divider"></div>
-        <div class="section-heading"><h3 class="section-label"><span class="input-heading-icon" aria-hidden="true">▤</span>사석 입경산정</h3></div>
-        <div class="meta-grid" id="stoneFields">
-          <div class="field"><label for="stoneExposure">사석 노출 조건</label><select id="stoneExposure"><option value="0.86">노출 · y = 0.86</option><option value="1.2">매립 · y = 1.20</option></select></div>
-        </div>
-        <div class="divider"></div>
         <div class="section-heading"><h3 class="section-label"><span class="input-heading-icon" aria-hidden="true">▦</span>실제 설계적용</h3></div>
         <div class="adoption-options" role="radiogroup" aria-label="실제 설계적용 여부">
           <label><input type="radio" name="adoption" value="no" checked>미적용</label>
           <label><input type="radio" name="adoption" value="yes" id="applyDesign" aria-controls="adoptionFields">적용</label>
         </div>
         <fieldset id="adoptionFields" class="adoption-controls" aria-label="실제 적용 제원" hidden disabled>
+          <div class="section-heading"><h3 class="section-label"><span class="input-heading-icon" aria-hidden="true">▤</span>사석 입경산정</h3></div>
+          <div class="meta-grid" id="stoneFields">
+            <div class="field"><label for="stoneExposure">사석 노출 조건</label><select id="stoneExposure"><option value="0.86">노출 · y = 0.86</option><option value="1.2">매립 · y = 1.20</option></select></div>
+          </div>
+          <div class="divider"></div>
           <div class="meta-grid" id="sectionFields">
             <div class="field"><label for="sectionType">단면 형식</label><select id="sectionType"><option value="berm">Berm Type</option><option value="buried">Buried Type</option></select></div>
           </div>
@@ -171,12 +183,34 @@
               </div>
             </section>
           </section>
-          <section class="review-block">
-            <h3>Isbash 사석 입경산정</h3>
+          <section class="review-block review-method" id="stoneReview" aria-labelledby="stoneMethodTitle" hidden>
+            <h4 class="method-heading" id="stoneMethodTitle">3. 세굴방지공 입경산정</h4>
             <p class="review-equation"><math displaystyle="true"><mi>M</mi><mo>=</mo></math><math displaystyle="true"><mfrac><mrow><mi>π</mi><msub><mi>γ</mi><mi>r</mi></msub><msup><mi>U</mi><mn>6</mn></msup></mrow><mrow><mn>48</mn><msup><mi>g</mi><mn>3</mn></msup><msup><mi>y</mi><mn>6</mn></msup><msup><mrow><mo>(</mo><msub><mi>S</mi><mi>r</mi></msub><mo>−</mo><mn>1</mn><mo>)</mo></mrow><mn>3</mn></msup><msup><mrow><mo>(</mo><mi>cos</mi><mi>θ</mi><mo>−</mo><mi>sin</mi><mi>θ</mi><mo>)</mo></mrow><mn>3</mn></msup></mrow></mfrac></math></p>
             <div class="middle-box" id="stoneResult"></div>
+            <div class="stone-comparison">
+              <table class="review-table" aria-label="조류속에 의한 입경 적용 검토">
+                <thead><tr><th scope="col">구분</th><th scope="col">조류속에 의한 입경</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">소요 입경</th><td id="requiredStoneDiameter"></td></tr>
+                  <tr><th scope="row">적용</th><td id="appliedStoneDiameter"></td></tr>
+                  <tr><th scope="row">판정</th><td><strong class="badge" id="stoneVerdict"></strong><div class="adoption-detail" id="stoneVerdictBasis"></div></td></tr>
+                </tbody>
+              </table>
+            </div>
           </section>
-          <section class="adoption-result" id="adoptionResult" hidden><div class="adoption-heading"><h3>세굴방지공 적용 단면</h3><span class="badge primary" id="sectionName"></span></div><div id="sectionResult"></div></section>
+          <section class="adoption-result" id="adoptionResult" hidden><div class="adoption-heading"><h3>세굴방지공 적용 단면</h3><span class="badge primary" id="sectionName"></span></div><div id="sectionResult"></div>
+            <div class="table-wrap section-comparison" id="sectionComparison">
+              <table class="review-table" aria-label="세굴방지공 단면 형식 비교">
+                <thead><tr><th scope="col">구분</th><th scope="col">Berm Type</th><th scope="col">Buried Type</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">단면</th><td><img alt="Berm Type · 해저면 위에 피복층을 쌓은 단면" src="data:image/png;base64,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"></td><td><img alt="Buried Type · 해저면 아래에 피복층을 묻은 단면" src="data:image/png;base64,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"></td></tr>
+                  <tr><th scope="row">두께</th><td>r ~ 2r</td><td>r ~ 2r</td></tr>
+                  <tr><th scope="row">폭 B</th><td>3H ~ 4.5H</td><td>2H ~ 3H</td></tr>
+                  <tr><th scope="row">선정</th><td id="bermSelection"></td><td id="buriedSelection"></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
         <p class="field-note source-note">출처 · 첨부 세굴방지공 예시.xlsx / KDS 64 10 10:2021 p.262 및 도참(4.7-1) 인용. 도표 판독값은 스캔을 디지타이징해 보간한 값입니다. 범위를 벗어나면 판독을 보류합니다.</p>
       </div>
@@ -345,6 +379,45 @@ byId("example").addEventListener("click",() => {
 });
 byId("printReport").addEventListener("click",() => window.print());
 
+function renderStoneResult(rock, sea, U, cot) {
+  if (![rock,sea,U,cot].every(Number.isFinite) || sea <= 0 || rock <= sea || cot <= 1 || U < 0) {
+    throw new Error("사석 단위중량은 해수보다 커야 하고, Isbash 계산에는 양의 해수 단위중량, cot θ > 1 및 조류속 0 이상이 필요합니다.");
+  }
+  const theta = round(Math.atan(1/cot)*180/Math.PI,2);
+  if (theta >= 45) throw new Error("반올림한 사면각이 45°에 도달하여 Isbash 식을 적용할 수 없습니다.");
+  const radians = theta*Math.PI/180;
+  const embedment = Number(byId("stoneExposure").value);
+  const relativeWeight = rock/sea;
+  const slopeFactor = Math.cos(radians) - Math.sin(radians);
+  const numerator = Math.PI * rock * U ** 6;
+  const denominator = 48 * 9.8 ** 3 * embedment ** 6 * (relativeWeight - 1) ** 3 * slopeFactor ** 3;
+  const rawMass = numerator / denominator;
+  if (!Number.isFinite(rawMass)) throw new Error("Isbash 계산 범위를 초과합니다. 조류속과 사면경사를 확인하세요.");
+  const stoneForce = Math.ceil(rawMass * 1e7) / 1e7;
+  const requiredVolume = stoneForce / rock;
+  const diameter = round(Math.cbrt(requiredVolume),6)*1000;
+  byId("stoneResult").innerHTML = `<strong>소요 입경 ${format(diameter,2)} mm</strong>${calculationSteps([
+    ["상대비중과 사면각", `Sᵣ = γᵣ/γw = ${rock} ÷ ${sea} ≈ ${format(relativeWeight,4)}`, `θ = arctan(1 ÷ ${cot}) ≈ ${format(theta,2)}° · cos θ − sin θ ≈ ${format(slopeFactor,5)}`],
+    ["Isbash 식 수치 대입", `분자 = π × ${rock} × ${U}<sup>6</sup> ≈ ${numerator.toExponential(4)}`, `분모 = 48 × 9.8³ × ${format(embedment,2)}<sup>6</sup> × (${format(relativeWeight,4)} − 1)³ × ${format(slopeFactor,5)}³ ≈ ${denominator.toExponential(4)}`],
+    ["소요중량 M", `${numerator.toExponential(4)} ÷ ${denominator.toExponential(4)} ≈ ${rawMass.toExponential(4)} kN`, `소수점 아래 7자리 올림 → ${stoneForce.toExponential(3)} kN`],
+    ["소요체적과 입경", `V = M/γᵣ = ${stoneForce.toExponential(3)} ÷ ${rock} ≈ ${requiredVolume.toExponential(3)} m³/개`, `dₛ = ∛V ≈ ${format(diameter/1000,6)} m → ${format(diameter,2)} mm`],
+  ])}`;
+  return diameter;
+}
+
+function renderStoneComparison(requiredDiameter, volume, stoneSize) {
+  const appliedDiameter = stoneSize * 1000;
+  const passes = appliedDiameter >= requiredDiameter ||
+    requiredDiameter - appliedDiameter <= 8 * Number.EPSILON * requiredDiameter;
+  const volumeText = volume < 0.0001 ? volume.toExponential(4) : format(volume,4);
+  byId("requiredStoneDiameter").textContent = `${format(requiredDiameter,2)} mm`;
+  byId("appliedStoneDiameter").textContent = `${volumeText} m³/개 (${format(appliedDiameter,2)} mm)`;
+  const badge = byId("stoneVerdict");
+  badge.className = `badge ${passes ? "success" : "warning"}`;
+  badge.textContent = passes ? "OK" : "NG";
+  byId("stoneVerdictBasis").textContent = passes ? "적용 입경 ≥ 소요 입경" : "적용 입경 < 소요 입경";
+}
+
 byId("calculate").addEventListener("click",() => {
   if (!form.reportValidity()) return;
   clearResults();
@@ -355,17 +428,13 @@ byId("calculate").addEventListener("click",() => {
     const d = value("sediment") / 1000;
     const L0 = byId("deepLength").value === "" ? 9.81 * T ** 2 / (2 * Math.PI) : value("deepLength");
     const L = byId("length").value === "" ? solveWavelength(depth,T) : value("length");
-    const rock = value("rockWeight"), sea = value("waterWeight"), U = value("speed"), cot = value("slope");
     const volume = value("volume"), width = value("width"), thickness = value("thickness");
     const applyDesign = byId("applyDesign").checked;
-    if (![H0,H,T,depth,d,L0,L,rock,sea].every(n => Number.isFinite(n) && n > 0)) {
-      throw new Error("파랑·수심·저질·단위중량은 유한한 양수 조건이어야 합니다.");
+    if (![H0,H,T,depth,d,L0,L].every(n => Number.isFinite(n) && n > 0)) {
+      throw new Error("파랑·수심·저질은 유한한 양수 조건이어야 합니다.");
     }
     if (applyDesign && ![volume,width,thickness].every(n => Number.isFinite(n) && n > 0)) {
       throw new Error("적용 사석 체적·폭·두께는 유한한 양수여야 합니다.");
-    }
-    if (rock <= sea || cot <= 1 || U < 0) {
-      throw new Error("사석 단위중량은 해수보다 커야 하고, Isbash 계산에는 cot θ > 1 및 조류속 0 이상이 필요합니다.");
     }
     const ratios = {grain:d/L0,steepness:H0/L0,wave:H0/H};
     const x = xAt(ratios.grain), y = yAt(ratios.steepness);
@@ -391,28 +460,15 @@ byId("calculate").addEventListener("click",() => {
     byId("formulaRows").innerHTML = rows.map(({formula:f},i) => `<tr><td>${charts[i].name}</td><td>${format(f.alpha,2)}</td><td>${format(f.factor)}</td><td>${Number.isFinite(f.argument) ? format(f.argument) : "—"}</td><td>${show(f.depth)}</td></tr>`).join("");
     byId("formulaSteps").innerHTML = rows.map(({formula},i) => renderFormulaSteps(charts[i].name,formula,ratios,H0,H,L0,L)).join("");
 
-    const theta = round(Math.atan(1/cot)*180/Math.PI,2);
-    if (theta >= 45) throw new Error("반올림한 사면각이 45°에 도달하여 Isbash 식을 적용할 수 없습니다.");
-    const radians = theta*Math.PI/180;
-    const embedment = Number(byId("stoneExposure").value);
-    const relativeWeight = rock/sea;
-    const slopeFactor = Math.cos(radians) - Math.sin(radians);
-    const numerator = Math.PI * rock * U ** 6;
-    const denominator = 48 * 9.8 ** 3 * embedment ** 6 * (relativeWeight - 1) ** 3 * slopeFactor ** 3;
-    const rawMass = numerator / denominator;
-    if (!Number.isFinite(rawMass)) throw new Error("Isbash 계산 범위를 초과합니다. 조류속과 사면경사를 확인하세요.");
-    const stoneForce = Math.ceil(rawMass * 1e7) / 1e7;
-    const requiredVolume = stoneForce / rock;
-    const diameter = round(Math.cbrt(requiredVolume),6)*1000;
-    byId("stoneResult").innerHTML = `<strong>소요 입경 ${format(diameter,2)} mm</strong>${calculationSteps([
-      ["상대비중과 사면각", `Sᵣ = γᵣ/γw = ${rock} ÷ ${sea} ≈ ${format(relativeWeight,4)}`, `θ = arctan(1 ÷ ${cot}) ≈ ${format(theta,2)}° · cos θ − sin θ ≈ ${format(slopeFactor,5)}`],
-      ["Isbash 식 수치 대입", `분자 = π × ${rock} × ${U}<sup>6</sup> ≈ ${numerator.toExponential(4)}`, `분모 = 48 × 9.8³ × ${format(embedment,2)}<sup>6</sup> × (${format(relativeWeight,4)} − 1)³ × ${format(slopeFactor,5)}³ ≈ ${denominator.toExponential(4)}`],
-      ["소요중량 M", `${numerator.toExponential(4)} ÷ ${denominator.toExponential(4)} ≈ ${rawMass.toExponential(4)} kN`, `소수점 아래 7자리 올림 → ${stoneForce.toExponential(3)} kN`],
-      ["소요체적과 입경", `V = M/γᵣ = ${stoneForce.toExponential(3)} ÷ ${rock} ≈ ${requiredVolume.toExponential(3)} m³/개`, `dₛ = ∛V ≈ ${format(diameter/1000,6)} m → ${format(diameter,2)} mm`],
-    ])}`;
     if (applyDesign) {
-      const berm = byId("sectionType").value === "berm";
+      const requiredDiameter = renderStoneResult(value("rockWeight"),value("waterWeight"),value("speed"),value("slope"));
+      const sectionType = byId("sectionType").value;
+      const berm = sectionType === "berm";
+      byId("sectionComparison").dataset.selected = sectionType;
+      byId("bermSelection").textContent = berm ? "선정" : "—";
+      byId("buriedSelection").textContent = berm ? "—" : "선정";
       const size = Math.cbrt(volume);
+      renderStoneComparison(requiredDiameter,volume,size);
       byId("sectionName").textContent = berm ? "Berm Type" : "Buried Type";
       byId("sectionResult").innerHTML = `<p class="adoption-dimensions">폭 ${format(width,2)} m × 두께 ${format(thickness,2)} m</p>
         <p class="adoption-detail">적용 사석 ${volume} m³/개 · 환산 입경 r = ${format(size*1000,2)} mm</p>
@@ -420,6 +476,7 @@ byId("calculate").addEventListener("click",() => {
         <tbody><tr><td>폭 B</td><td>최소 3.00 m</td><td>${format(H*(berm?3:2),2)}~${format(H*(berm?4.5:3),2)} m</td><td>${format(width,2)} m</td></tr>
         <tr><td>두께</td><td>2r = ${format(2*size,2)} m</td><td>r~2r = ${format(size,2)}~${format(2*size,2)} m</td><td>${format(thickness,2)} m</td></tr></tbody></table></div>`;
     }
+    byId("stoneReview").hidden = !applyDesign;
     byId("adoptionResult").hidden = !applyDesign;
     byId("results").hidden = false;
     byId("status").textContent = allRead ? "검토 완료" : "도표 또는 공식 산정범위 확인 필요";
