@@ -5514,7 +5514,7 @@
               <div class="card-body">
               <div class="api-box no-print"><div class="api-box-heading"><div class="api-box-title">기상자료 연계 설정</div><button class="api-help-button" id="openWeatherApiHelp" type="button" aria-label="기상자료 연계 및 인증키 안내 열기" title="기상자료 연계 및 인증키 안내">?</button></div>
                 <div class="extension-install-panel">
-                  <div class="extension-install-copy"><div class="extension-install-title">SKAPA 기상자료 연결기 <span class="pill pending" id="kmaExtensionStatus">연결 확인 중</span></div><small>외부 서버 없이 이 PC에서 공공데이터포털 기상연보·ASOS와 기상청 PM10 자료를 조회합니다. v0.4.2 설치가 필요합니다.</small></div>
+                  <div class="extension-install-copy"><div class="extension-install-title">SKAPA 기상자료 연결기 <span class="pill pending" id="kmaExtensionStatus">연결 확인 중</span></div><small>외부 서버 없이 이 PC에서 공공데이터포털 기상연보·ASOS와 기상청 PM10 자료를 조회합니다. v0.4.3 설치가 필요합니다.</small></div>
                   <button class="weather-button primary extension-install-button" id="installKmaExtension" type="button">확장프로그램 설치</button>
                 </div>
                 <div class="api-row"><input id="publicDataApiKey" type="password" placeholder="공공데이터포털 일반 인증키(Decoding)" autocomplete="off" /><button class="weather-button" id="savePublicDataApiKey" type="button">저장</button><button class="weather-button" id="testPublicDataApiKey" type="button">연결 테스트</button></div>
@@ -5551,6 +5551,7 @@
                 <div class="source-item"><span class="source-icon">㎍</span><div><div class="source-title">PM10 시간자료</div><div class="source-desc">유효 시간값 150㎍/㎥ 이상 날짜 집계</div></div><span class="pill pending" id="pmSourcePill">연결 대기</span></div>
               </div>
               <div class="api-load-panel no-print"><button class="weather-button primary" id="loadAnnualApi" type="button">30년 자연조건·작업제한자료 불러오기</button><div class="api-load-progress" id="annualLoadProgress">지상기상연보·ASOS 일자료·PM10 시간자료를 한 번에 불러옵니다.</div>
+                <button class="weather-button" id="retryWeatherGaps" type="button" hidden>누락 자료만 다시 조회</button>
                 <details class="api-error-panel" id="annualErrorPanel" hidden>
                   <summary id="annualErrorSummary">자료 조회 오류 로그</summary>
                   <ol class="api-error-list" id="annualErrorLog" aria-label="자료 조회 오류 로그" aria-live="polite"></ol>
@@ -5588,16 +5589,24 @@
           <section class="weather-workspace">
             <article class="card input-card"><div class="card-header"><div class="card-title-wrap"><span class="section-icon">月</span><div><h2>제원입력</h2><div class="card-subtitle">조사기간 월평균 기상일수 및 휴일수</div></div></div><div class="toggle-row no-print" style="margin:0"><button class="toggle-button active" data-mode="land">육상</button><button class="toggle-button" data-mode="sea">해상</button></div></div>
               <div class="card-body">
+                <div class="field">
+                  <label for="workdayStart">착공일</label>
+                  <input type="date" id="workdayStart" aria-describedby="holidayStatus" />
+                  <button class="weather-button" id="loadWorkdayHolidays" type="button">공휴일 4개년 불러오기</button>
+                  <p class="card-subtitle" id="holidayStatus" role="status"></p>
+                </div>
                 <div class="field" id="seaWorkField" hidden>
                   <label for="seaWorkType">해상 공종</label>
                   <select id="seaWorkType" aria-describedby="seaWorkCriteria"><option value="dcm">DCM선</option><option value="barge">대선/사석공</option></select>
                   <p class="card-subtitle" id="seaWorkCriteria"></p>
                 </div>
-                <div class="table-wrap"><table class="weather-table" id="monthlyInputTable" style="min-width:720px"><thead><tr><th>월</th><th>고온</th><th>저온</th><th>강우</th><th>풍속</th><th>강설</th><th>안개</th><th>PM10</th><th>휴일</th></tr></thead><tbody></tbody></table></div><div class="weather-actions no-print"><button class="weather-button primary" id="calculateWorkdays">작업일수 산정</button></div></div>
+                <div class="table-wrap"><table class="weather-table" id="monthlyInputTable" style="min-width:720px"><thead><tr><th>월</th><th>고온</th><th>저온</th><th>강우</th><th>풍속</th><th>강설</th><th>안개×30%</th><th>PM10</th><th>휴일</th></tr></thead><tbody></tbody></table></div><div class="weather-actions no-print"><button class="weather-button primary" id="calculateWorkdays">작업일수 산정</button><button class="weather-button" id="saveWorkday" type="button">프로젝트 저장</button></div></div>
             </article>
             <article class="card">
               <div class="card-header"><div class="card-title-wrap"><span class="section-icon">✓</span><div><h2>작업일수 산정결과</h2><div class="card-subtitle" id="resultModeText"></div></div></div></div>
               <div class="card-body workday-report">
+                <p class="notice-line warning" id="workdayCoverage" role="status" hidden></p>
+                <details class="workday-yearly" id="workdayGaps" hidden><summary>조회 자료 누락 내역</summary><ul id="workdayGapList"></ul></details>
                 <div class="table-wrap"><table class="weather-table" id="workdayCriteria">
                   <caption>작업제한조건</caption>
                   <thead><tr><th scope="col">구분</th><th scope="col">육상</th><th scope="col">해상</th></tr></thead>
@@ -5622,12 +5631,18 @@
                   <div class="table-wrap"><table class="weather-table" id="workdayYearlyLand"><caption>육상 (일)</caption><thead><tr><th>연도</th><th>고온</th><th>저온</th><th>강우</th><th>풍속</th><th>강설</th><th>안개</th><th>PM10</th><th>합계</th></tr></thead><tbody></tbody></table></div>
                 </details>
                 <div class="table-wrap"><table class="weather-table" id="workdayHolidayTable">
-                  <caption>월별 법정공휴일 (2027~2030년 참고, 단위 일)</caption><thead></thead><tbody></tbody>
+                  <caption>월별 공휴일 · 일요일 포함 (일)</caption><thead></thead><tbody></tbody>
                 </table></div>
                 <div class="table-wrap"><table class="weather-table" id="workdayNonWorkingTable">
                   <caption>비작업일수 (월별 산정 합계, 일/년)</caption>
                   <thead><tr><th>구분</th><th>기상 (A)</th><th>공휴일 (B)</th><th>중복 (C)</th><th>적용 일수</th></tr></thead><tbody></tbody>
                 </table></div>
+                <details class="workday-yearly">
+                  <summary>월별 중복 공제 내역</summary>
+                  <div class="table-wrap"><table class="weather-table" id="workdayMonthlyAudit">
+                    <thead><tr><th>월</th><th>달력일수</th><th>안개 관측 평균</th><th>안개 적용</th><th>기상 A</th><th>공휴일 B</th><th>중복 C</th><th>최종 적용</th></tr></thead><tbody></tbody>
+                  </table></div>
+                </details>
                 <div class="table-wrap"><table class="weather-table" id="workdayResultTable">
                   <caption>작업가능일수 추정결과</caption>
                   <thead><tr><th>구분</th><th>육상</th><th>해상</th></tr></thead><tbody></tbody>
@@ -5651,17 +5666,17 @@
           <h4>1. Chrome 확장프로그램 설치</h4>
           <ol>
             <li>아래의 <strong>확장프로그램 설치파일 다운로드</strong>를 눌러 ZIP 파일을 받습니다.</li>
-            <li>다운로드한 <strong>SKAPA_Weather_Connector_v0.4.2.zip</strong>의 압축을 풉니다.</li>
+            <li>다운로드한 <strong>SKAPA_Weather_Connector_v0.4.3.zip</strong>의 압축을 풉니다.</li>
             <li>Chrome 주소창에 <strong>chrome://extensions</strong>를 직접 입력합니다.</li>
             <li>확장프로그램 화면 오른쪽 위의 <strong>개발자 모드</strong>를 켭니다.</li>
             <li><strong>압축해제된 확장 프로그램을 로드합니다</strong>를 누르고 압축을 푼 폴더를 선택합니다.</li>
             <li>설치된 <strong>SKAPA 기상자료 연결기</strong>의 세부정보에서 <strong>파일 URL에 대한 액세스 허용</strong>을 켭니다.</li>
-            <li>SKAPA 화면으로 돌아와 <strong>새로고침</strong>합니다. 기본정보에 <strong>연결됨 v0.4.2</strong>이 표시되면 설치가 완료된 것입니다.</li>
+            <li>SKAPA 화면으로 돌아와 <strong>새로고침</strong>합니다. 기본정보에 <strong>연결됨 v0.4.3</strong>이 표시되면 설치가 완료된 것입니다.</li>
           </ol>
           <div class="api-link-list">
             <a href="#" id="downloadKmaExtensionFromApiHelp"><span>확장프로그램 설치파일 다운로드</span><span>다운로드 ↓</span></a>
           </div>
-          <p class="api-help-note">기존 연결기가 설치되어 있다면 먼저 삭제한 뒤 v0.4.2 연결기를 설치하세요. ZIP 파일 자체가 아니라 <strong>압축을 푼 폴더</strong>를 선택해야 합니다.</p>
+          <p class="api-help-note">기존 연결기가 설치되어 있다면 먼저 삭제한 뒤 v0.4.3 연결기를 설치하세요. ZIP 파일 자체가 아니라 <strong>압축을 푼 폴더</strong>를 선택해야 합니다.</p>
         </div>
 
         <div class="api-help-section">
@@ -5714,7 +5729,7 @@
       </div>
       <div class="api-help-body">
         <ol>
-          <li>다운로드된 <strong>SKAPA_Weather_Connector_v0.4.2.zip</strong>의 압축을 풉니다.</li>
+          <li>다운로드된 <strong>SKAPA_Weather_Connector_v0.4.3.zip</strong>의 압축을 풉니다.</li>
           <li>기존 SKAPA 연결기가 설치되어 있다면 Chrome 확장프로그램 화면에서 삭제합니다.</li>
           <li>Chrome 주소창에 <strong>chrome://extensions</strong>를 입력합니다.</li>
           <li>오른쪽 위의 <strong>개발자 모드</strong>를 켭니다.</li>
@@ -5725,7 +5740,7 @@
         <div class="api-link-list">
           <a href="#" id="downloadKmaExtension"><span>확장프로그램 설치파일 다시 다운로드</span><span>다운로드 ↓</span></a>
         </div>
-        <p class="api-help-note">v0.4.2 연결기는 공공데이터포털의 기상연보·ASOS와 기상청 PM10 조회를 이 PC 안에서 처리합니다. Chrome 보안정책상 자동 설치는 불가능하며, 인증키와 기상자료는 별도 외부 서버에 저장되지 않습니다.</p>
+        <p class="api-help-note">v0.4.3 연결기는 공공데이터포털의 기상연보·ASOS와 기상청 PM10 조회를 이 PC 안에서 처리합니다. Chrome 보안정책상 자동 설치는 불가능하며, 인증키와 기상자료는 별도 외부 서버에 저장되지 않습니다.</p>
       </div>
     </div>
   </div>
@@ -5737,12 +5752,6 @@
       const $ = (id) => document.getElementById(id);
       const workdayMonthDays = [31,28,31,30,31,30,31,31,30,31,30,31];
       const workdayYearDays = 365;
-      const holidayReference = [
-        [2027,6,7,5,4,7,4,4,6,7,8,4,6],
-        [2028,9,4,5,5,6,5,5,5,4,10,4,6],
-        [2029,5,7,5,5,7,5,5,5,8,6,4,6],
-        [2030,5,7,6,4,6,6,4,5,8,6,4,6]
-      ];
       const seaWaveCriteria = {
         dcm:"파고 1.5 m 이상(전체 주기) + 파고 1.0~1.5 m(주기 8초 이상) 출현율",
         barge:"파고 0.8 m 이상 출현율"
@@ -5751,10 +5760,7 @@
       const emptyMonthly = () => ({
         high:Array(12).fill(0), low:Array(12).fill(0), rain:Array(12).fill(0), wind:Array(12).fill(0),
         snowLand:Array(12).fill(0), snowSea:Array(12).fill(0), fog:Array(12).fill(0), pm:Array(12).fill(0),
-        holiday:Array.from({length:12},(_,i)=>{
-          const average=holidayReference.reduce((total,row)=>total+row[i+1],0)/holidayReference.length;
-          return (i===0?Math.floor(average*10):Math.round(average*10))/10;
-        })
+        holiday:Array(12).fill(null)
       });
       const CLIMATE_METRICS = {
         tempAvg:{label:"평균기온",unit:"℃",monthly:"taavg",annual:["first","va_lst_03",10]},
@@ -5884,7 +5890,7 @@
           const summary=metricPeriodSummary(state.climateMetric,rows),summaryLabel=metricPeriodLabel(state.climateMetric);
           const display=value=>metric.type==="text"?(value===null||value===undefined||value===""?"—":String(value)):fmt(value);
           const statusLabel={yearbook:"지상기상연보 공식 통계",derived:"월 공식값으로 보완","asos-fallback":"연보 API 미수록·누락값을 ASOS 일자료로 보완",asos:"ASOS 일자료 산정",pm10:"PM10 시간자료 산정","yearbook-unavailable":"연보 API 미수록", "no-data":"관측값 없음",failed:"API 호출 실패","parse-failed":"응답 해석 실패",unsupported:"제공 항목 없음"};
-          const body=rows.map(row=>`<tr>${row.map((v,i)=>{const status=i===0?null:state.climateStatus?.[state.climateMetric]?.[row[0]]?.[i-1];const detail=i===0?"":state.climateErrorDetails?.[state.climateMetric]?.[row[0]]?.[i-1]||"",title=detail||statusLabel[status]||"",missing=v===null||v===undefined,shown=i===0?v:(missing?({failed:"API실패","parse-failed":"해석실패","yearbook-unavailable":"연보미수록","no-data":"자료없음",unsupported:"미제공"}[status]||"—"):display(v));return `<td title="${title}" class="${i===13?'annual ':''}${missing?'missing ':''}${status?`status-${status}`:''}">${shown}</td>`;}).join('')}</tr>`).join('');
+          const body=rows.map(row=>`<tr>${row.map((v,i)=>{const status=i===0?null:state.climateStatus?.[state.climateMetric]?.[row[0]]?.[i-1];const detail=i===0?"":state.climateErrorDetails?.[state.climateMetric]?.[row[0]]?.[i-1]||"",title=detail||statusLabel[status]||"",missing=v===null||v===undefined,shown=i===0?v:(missing?({failed:"API실패","parse-failed":"해석실패","yearbook-unavailable":"연보미수록","no-data":"자료없음",unsupported:"미제공"}[status]||"—"):display(v));return `<td title="${climatePrintEscape(title)}" class="${i===13?'annual ':''}${missing?'missing ':''}${status?`status-${status}`:''}">${shown}</td>`;}).join('')}</tr>`).join('');
           tbody.innerHTML=body+(metric.type==="text"?"":`<tr class="average-row"><td>${summaryLabel}</td>${summary.map((value,index)=>`<td class="${index===12?'annual ':''}${value===null?'missing':''}">${fmt(value,2)}</td>`).join("")}</tr>`);
         }else tbody.innerHTML='<tr><td colspan="14">이 항목의 월·연도 자료가 아직 없습니다. 지상기상연보·ASOS·PM10 자료를 불러오세요.</td></tr>';
         $("climateUnit").textContent=`단위 ${metric.unit}`;
@@ -5916,18 +5922,32 @@
       function renderYearly() {
         const rows=state.yearly;
         if(!rows.length){$("restrictionTable").querySelector("tbody").innerHTML='<tr><td colspan="11">API 조회 후 최근 조사기간의 조건별 일수를 표시합니다.</td></tr>';return;}
-        let html=rows.map(r=>{ const land=r[1]+r[2]+r[3]+r[4]+r[5]+r[7]+r[8], sea=r[1]+r[2]+r[3]+r[4]+r[6]+r[7]+r[8]; return `<tr>${r.map(v=>`<td>${fmt(v)}</td>`).join('')}<td class="annual">${fmt(land)}</td><td class="annual">${fmt(sea)}</td></tr>`; }).join('');
-        const av=[]; for(let c=1;c<=8;c++) av.push(rows.reduce((s,r)=>s+Number(r[c]||0),0)/rows.length);
-        const land=av[0]+av[1]+av[2]+av[3]+av[4]+av[6]+av[7], sea=av[0]+av[1]+av[2]+av[3]+av[5]+av[6]+av[7];
+        let html=rows.map(r=>{ const land=strictSum([r[1],r[2],r[3],r[4],r[5],r[7],r[8]]), sea=strictSum([r[1],r[2],r[3],r[4],r[6],r[7],r[8]]); return `<tr>${r.map(v=>`<td>${fmt(v)}</td>`).join('')}<td class="annual">${fmt(land)}</td><td class="annual">${fmt(sea)}</td></tr>`; }).join('');
+        const av=[]; for(let c=1;c<=8;c++) av.push(mean(rows.map(row=>row[c]).filter(value=>value!==null)));
+        const land=strictSum([av[0],av[1],av[2],av[3],av[4],av[6],av[7]]), sea=strictSum([av[0],av[1],av[2],av[3],av[5],av[6],av[7]]);
         html+=`<tr><td>평균</td>${av.map(v=>`<td class="annual">${fmt(v,2)}</td>`).join('')}<td class="annual">${fmt(land,2)}</td><td class="annual">${fmt(sea,2)}</td></tr>`;
         $("restrictionTable").querySelector("tbody").innerHTML=html;
       }
-      function inputCell(key,index,value) { return `<td><input type="number" min="0" step="0.01" data-month-key="${key}" data-month-index="${index}" value="${fmt(value,2)}" aria-label="${index+1}월 ${key}" /></td>`; }
+      let weatherRunCache=null;
+      let holidayRequestId=0;
+      function workdaySourceSignature(){
+        return JSON.stringify(["stationCode","pmStationCode","recentStart","recentEnd"].map(id=>$(id).value.trim()));
+      }
+      function resultsHaveMissingWeather(){
+        return ["high","low","rain","wind","snowLand","snowSea","fog","pm"].some(key=>state.monthly[key].includes(null));
+      }
+      function strictSum(values){return values.some(value=>value===null)?null:sum(values);}
+      function inputCell(key,index,value) { return `<td><input type="number" min="0" step="0.01" data-month-key="${key}" data-month-index="${index}" value="${value??""}" aria-label="${index+1}월 ${key}" /></td>`; }
       function renderMonthlyInputs() {
         if(!state.loaded){$("monthlyInputTable").querySelector("tbody").innerHTML='<tr><td colspan="9">API 조회 후 월평균 비작업일수를 표시합니다.</td></tr>';return;}
         const m=state.monthly, snow=state.mode==="land"?m.snowLand:m.snowSea;
         $("monthlyInputTable").querySelector("tbody").innerHTML=Array.from({length:12},(_,i)=>`<tr><td>${i+1}월</td>${inputCell('high',i,m.high[i])}${inputCell('low',i,m.low[i])}${inputCell('rain',i,m.rain[i])}${inputCell('wind',i,m.wind[i])}${inputCell(state.mode==='land'?'snowLand':'snowSea',i,snow[i])}${inputCell('fog',i,m.fog[i])}${inputCell('pm',i,m.pm[i])}${inputCell('holiday',i,m.holiday[i])}</tr>`).join('');
-        document.querySelectorAll("[data-month-key]").forEach(input=>input.addEventListener("input",()=>{ state.monthly[input.dataset.monthKey][Number(input.dataset.monthIndex)]=Math.max(0,Number(input.value)||0); renderWorkdayResults(); }));
+        document.querySelectorAll("[data-month-key]").forEach(input=>input.addEventListener("input",()=>{ const {monthKey,monthIndex}=input.dataset;
+          const value=input.value===""?null:Math.max(0,Number(input.value));
+          state.monthly[monthKey][Number(monthIndex)]=value;
+          state.workdayOverrides??={};
+          (state.workdayOverrides[monthKey]??={})[monthIndex]=value;
+          renderWorkdayResults(); }));
       }
       function renderWorkdayRows(tableId, rows, columns){
         const body=$(tableId).querySelector("tbody");
@@ -5945,8 +5965,29 @@
 
         const holidayTable=$("workdayHolidayTable");
         holidayTable.querySelector("thead").innerHTML=`<tr><th>구분</th>${state.monthly.holiday.map((_,i)=>`<th>${i+1}월</th>`).join("")}<th>합계</th></tr>`;
-        const holidayRows=holidayReference.map(([year,...months])=>[`${year}년`,...months,sum(months)]);
-        const holidays=sum(state.monthly.holiday);
+        const holidayRows=(state.holidayRows||[]).map(([year,...months])=>[`${year}년`,...months,sum(months)]);
+        const holidays=strictSum(state.monthly.holiday);
+        const gaps=state.workdayGaps||[];
+        $("workdayGaps").hidden=gaps.length===0;
+        const gapList=$("workdayGapList");
+        gapList.replaceChildren(...gaps.map(message=>{
+          const li=document.createElement("li");
+          li.textContent=message;
+          return li;
+        }));
+        const warning=$("workdayCoverage");
+        const sourceChanged=state.workdaySource&&state.workdaySource!==workdaySourceSignature();
+        const incomplete=resultsHaveMissingWeather()||holidays===null;
+        warning.hidden=!state.loaded||(!gaps.length&&!incomplete&&!sourceChanged);
+        const messages=[];
+        if(sourceChanged)messages.push("관측소 또는 조사기간이 변경되었습니다. 아래 결과는 마지막으로 조회한 자료입니다.");
+        if(holidays===null)messages.push("착공일 기준 공휴일을 불러오거나 월별 휴일을 입력하세요.");
+        if(gaps.length||incomplete&&holidays!==null)messages.push("잠정 결과 · 확보한 관측값을 사용하며, 입력이 비어 있는 달은 산정을 보류합니다.");
+        warning.textContent=messages.join(" ");
+        const startYear=$("workdayStart").value.slice(0,4);
+        if(!$("loadWorkdayHolidays").disabled)$("holidayStatus").textContent=state.holidayRows?.length
+          ?`${startYear}~${Number(startYear)+3}년 · 특일 정보와 일요일을 합산 (중복 제외)`
+          :"착공연도부터 4개년을 조회합니다. 특일 정보 API 활용신청이 필요합니다.";
         renderWorkdayRows("workdayHolidayTable",[...holidayRows,["적용",...state.monthly.holiday,holidays]],14);
 
         const columns=[
@@ -5955,35 +5996,43 @@
         ];
         const results=state.loaded?columns.map(([label,snow])=>{
           const weatherKeys=["high","low","rain","wind",snow,"fog","pm"];
-          const conditions=weatherKeys.map(key=>sum(state.monthly[key]));
+          const conditions=weatherKeys.map(key=>strictSum(state.monthly[key]));
           const months=workdayMonthDays.map((days,i)=>{
-            const weather=sum(weatherKeys.map(key=>state.monthly[key][i]));
+            const weather=strictSum(weatherKeys.map(key=>state.monthly[key][i]));
             const holiday=state.monthly.holiday[i];
-            const overlap=Math.round(weather*holiday/days);
-            return {overlap,nonWorking:Math.max(8,weather+holiday-overlap)};
+            const overlap=weather===null||holiday===null?null:Math.round(weather*holiday/days);
+            const nonWorking=overlap===null?null:Math.max(8,weather+holiday-overlap);
+            return {days,weather,holiday,overlap,nonWorking};
           });
-          const overlap=sum(months.map(month=>month.overlap));
-          const nonWorking=sum(months.map(month=>month.nonWorking));
-          return {label,conditions,weatherDays:sum(conditions),overlap,nonWorking,working:workdayYearDays-nonWorking};
+          const overlap=strictSum(months.map(month=>month.overlap));
+          const nonWorking=strictSum(months.map(month=>month.nonWorking));
+          return {label,conditions,months,weatherDays:strictSum(conditions),overlap,nonWorking,
+            working:nonWorking===null?null:workdayYearDays-nonWorking};
         }):[];
         renderWorkdayRows("workdayWeatherTable",results.map(r=>[r.label,...r.conditions,r.weatherDays]),9);
         [["workdayYearlyLand",5],["workdayYearlySea",6]].forEach(([id,snowIndex])=>{
           const rows=state.yearly.map(row=>{
             const conditions=[row[1],row[2],row[3],row[4],row[snowIndex],row[7],row[8]];
-            return [row[0],...conditions,sum(conditions)];
+            return [row[0],...conditions,strictSum(conditions)];
           });
           if(rows.length){
-            const averages=rows[0].slice(1).map((_,i)=>sum(rows.map(row=>row[i+1]))/rows.length);
+            const averages=rows[0].slice(1).map((_,i)=>mean(rows.map(row=>row[i+1]).filter(value=>value!==null)));
             rows.push(["관측 평균",...averages]);
           }
           renderWorkdayRows(id,rows,9);
         });
         renderWorkdayRows("workdayNonWorkingTable",results.map(r=>[r.label,r.weatherDays,holidays,r.overlap,r.nonWorking]),5);
+        const selected=results[state.mode==="sea"?1:0];
+        $("workdayMonthlyAudit").caption?.remove();
+        if(selected)$("workdayMonthlyAudit").createCaption().textContent=selected.label;
+        renderWorkdayRows("workdayMonthlyAudit",selected?selected.months.map((month,i)=>[
+          `${i+1}월`,month.days,state.fogObserved?.[i]??null,state.monthly.fog[i],month.weather,month.holiday,month.overlap,month.nonWorking
+        ]):[],8);
         const roundTo=(value,scale)=>Math.round(value*scale)/scale;
         renderWorkdayRows("workdayResultTable",results.length?[
           ["작업가능일수 (일/년)",...results.map(r=>r.working)],
-          ["작업가능일수 (일/월)",...results.map(r=>roundTo(r.working/12,10))],
-          ["연간 가동률 (%)",...results.map(r=>roundTo(r.working/workdayYearDays*100,100))]
+          ["작업가능일수 (일/월)",...results.map(r=>r.working===null?null:roundTo(r.working/12,10))],
+          ["연간 가동률 (%)",...results.map(r=>r.working===null?null:roundTo(r.working/workdayYearDays*100,100))]
         ]:[],3);
       }
       function renderWorkday() {
@@ -5999,13 +6048,14 @@
       $("calculateWorkdays").addEventListener("click",()=>{
         if(!state.loaded){toast("기상자료를 먼저 불러오세요.");return;}
         renderWorkdayResults();
-        setStatus("","산정 완료");
-        toast("육상·해상 작업일수를 산정했습니다.");
+        const pending=!$("workdayCoverage").hidden;
+        setStatus(pending?"pending":"",pending?"산정 자료 확인 필요":"산정 완료");
+        toast(pending?"누락된 산정 자료를 확인하세요.":"육상·해상 작업일수를 산정했습니다.");
       });
 
       function saveSettings() {
-        const payload={weatherProjectName:$("weatherProjectName").value,annualStationName:$("annualStationName").value,annualStationCode:$("annualStationCode").value,weatherStationName:$("weatherStationName").value,stationCode:$("stationCode").value,pmStationName:$("pmStationName").value,pmStationCode:$("pmStationCode").value,annualStart:$("annualStart").value,annualEnd:$("annualEnd").value,recentStart:$("recentStart").value,recentEnd:$("recentEnd").value,seaWorkType:$("seaWorkType").value};
-        try { localStorage.setItem("skapa-weather-project-v010",JSON.stringify(payload)); toast("현재 설정을 브라우저에 저장했습니다."); } catch(_) { toast("브라우저 저장소를 사용할 수 없습니다."); }
+        const payload={weatherProjectName:$("weatherProjectName").value,annualStationName:$("annualStationName").value,annualStationCode:$("annualStationCode").value,weatherStationName:$("weatherStationName").value,stationCode:$("stationCode").value,pmStationName:$("pmStationName").value,pmStationCode:$("pmStationCode").value,annualStart:$("annualStart").value,annualEnd:$("annualEnd").value,recentStart:$("recentStart").value,recentEnd:$("recentEnd").value,seaWorkType:$("seaWorkType").value,workdayStart:$("workdayStart").value};
+        try { localStorage.setItem("skapa-weather-project-v010",JSON.stringify({...payload,projectState:state})); toast("설정과 산정 자료를 브라우저에 저장했습니다."); } catch(_) { toast("브라우저 저장소를 사용할 수 없습니다."); }
         renderAnnual();
       }
       function setApiKeyState(hasKmaKey,hasPublicKey=Boolean($("publicDataApiKey")?.value.trim())){
@@ -6015,12 +6065,16 @@
         $("pmSourcePill").textContent=hasKmaKey&&kmaExtensionReady?"조회 대기":"연결 대기";$("pmSourcePill").className="pill pending";
       }
       function loadSettings() {
-        try { const p=JSON.parse(localStorage.getItem("skapa-weather-project-v010")||"null"); if(p){Object.entries(p).forEach(([k,v])=>{if($(k)&&(k!=="seaWorkType"||Object.hasOwn(seaWaveCriteria,v)))$(k).value=v;});if(!p.annualStationName&&p.weatherStationName)$("annualStationName").value=p.weatherStationName;if(!p.annualStationCode&&p.stationCode)$("annualStationCode").value=p.stationCode;} } catch(_) {}
+        try { const p=JSON.parse(localStorage.getItem("skapa-weather-project-v010")||"null"); if(p){if(p.projectState)state={...state,...p.projectState};Object.entries(p).forEach(([k,v])=>{if($(k)&&(k!=="seaWorkType"||Object.hasOwn(seaWaveCriteria,v)))$(k).value=v;});if(!p.annualStationName&&p.weatherStationName)$("annualStationName").value=p.weatherStationName;if(!p.annualStationCode&&p.stationCode)$("annualStationCode").value=p.stationCode;} } catch(_) {}
         try { const key=localStorage.getItem("skapa-weather-api-key")||localStorage.getItem("skapa-weather-pm-key")||"";$("kmaApiKey").value=key;if(key)localStorage.setItem("skapa-weather-api-key",key); } catch(_) {}
         try { $("publicDataApiKey").value=localStorage.getItem("skapa-public-data-decoding-key")||localStorage.getItem("skapa_data_go_kr_service_key")||""; } catch(_) {}
       }
       $("saveProject").addEventListener("click",saveSettings);
-      $("resetProject").addEventListener("click",()=>{ if(!confirm("현재 설정과 불러온 기상자료를 초기화할까요?"))return; state={mode:"land",loaded:false,annualRows:[],yearly:[],monthly:emptyMonthly(),annualHistory:[],climateData:{},climateStatus:{},climateErrorDetails:{},climateIssues:[],climateCategory:"overview",climateMetric:"tempAvg"}; $("weatherProjectName").value="자연조건조사"; $("annualStationName").value="울산 (152)"; $("annualStationCode").value="152"; $("weatherStationName").value="울산 (152)"; $("stationCode").value="152"; $("pmStationName").value="울산 (152)"; $("pmStationCode").value="152"; $("annualStart").value=1996; $("annualEnd").value=2025; $("recentStart").value=2016; $("recentEnd").value=2025; $("seaWorkType").value="dcm"; ["annualSourcePill","asosSourcePill","pmSourcePill"].forEach(id=>{$(id).textContent="연결 대기";$(id).className="pill pending";}); $("annualLoadProgress").textContent="지상기상연보·ASOS 일자료·PM10 시간자료를 한 번에 불러옵니다."; $("annualLoadProgress").className="api-load-progress"; $("annualRainTotal").textContent="—"; $("annualAvgTemp").textContent="—"; $("annualRainDays").textContent="—"; renderAll(); setStatus("pending","자료 입력 대기"); toast("초기화했습니다."); });
+      $("saveWorkday").addEventListener("click",saveSettings);
+      $("resetProject").addEventListener("click",()=>{ if(!confirm("현재 설정과 불러온 기상자료를 초기화할까요?"))return; if($("loadAnnualApi").disabled){toast("기상자료 조회가 끝난 뒤 초기화하세요.");return;} holidayRequestId++;weatherRunCache=null;
+        $("loadWorkdayHolidays").disabled=false;
+        try{localStorage.removeItem("skapa-weather-project-v010");}catch(_){}$("workdayStart").value="";$("retryWeatherGaps").hidden=true;
+        state={mode:"land",loaded:false,annualRows:[],yearly:[],monthly:emptyMonthly(),annualHistory:[],climateData:{},climateStatus:{},climateErrorDetails:{},climateIssues:[],climateCategory:"overview",climateMetric:"tempAvg"}; $("weatherProjectName").value="자연조건조사"; $("annualStationName").value="울산 (152)"; $("annualStationCode").value="152"; $("weatherStationName").value="울산 (152)"; $("stationCode").value="152"; $("pmStationName").value="울산 (152)"; $("pmStationCode").value="152"; $("annualStart").value=1996; $("annualEnd").value=2025; $("recentStart").value=2016; $("recentEnd").value=2025; $("seaWorkType").value="dcm"; ["annualSourcePill","asosSourcePill","pmSourcePill"].forEach(id=>{$(id).textContent="연결 대기";$(id).className="pill pending";}); $("annualLoadProgress").textContent="지상기상연보·ASOS 일자료·PM10 시간자료를 한 번에 불러옵니다."; $("annualLoadProgress").className="api-load-progress"; $("annualRainTotal").textContent="—"; $("annualAvgTemp").textContent="—"; $("annualRainDays").textContent="—"; renderAll(); setStatus("pending","자료 입력 대기"); toast("초기화했습니다."); });
       $("saveKmaApiKey").addEventListener("click",()=>{const value=$("kmaApiKey").value.trim();try{value?localStorage.setItem("skapa-weather-api-key",value):localStorage.removeItem("skapa-weather-api-key");}catch(_){}setApiKeyState(Boolean(value));toast(value?"PM10·관측소 목록 인증키를 현재 브라우저에 저장했습니다.":"입력된 인증키가 없습니다.");});
       $("savePublicDataApiKey").addEventListener("click",()=>{const value=$("publicDataApiKey").value.trim();try{if(value){localStorage.setItem("skapa-public-data-decoding-key",value);localStorage.setItem("skapa_data_go_kr_service_key",value);}else localStorage.removeItem("skapa-public-data-decoding-key");}catch(_){}setApiKeyState(Boolean($("kmaApiKey").value.trim()),Boolean(value));toast(value?"공공데이터포털 인증키를 현재 브라우저에 저장했습니다.":"입력된 인증키가 없습니다.");});
       function setWeatherApiHelp(open) { $("weatherApiHelpModal").hidden=!open; document.body.style.overflow=open?"hidden":""; if(open)$("closeWeatherApiHelp").focus(); }
@@ -6029,16 +6083,17 @@
       $("weatherApiHelpModal").addEventListener("click",event=>{if(event.target===$("weatherApiHelpModal"))setWeatherApiHelp(false);});
       document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("weatherApiHelpModal").hidden)setWeatherApiHelp(false);});
       const KMA_API_BASE="https://apihub.kma.go.kr/api";
-      const KMA_EXTENSION_ZIP_BASE64_V041="UEsDBBQAAAAIALYDd10I2qjv4AEAAB4EAAApAAAAU0tBUEFfV2VhdGhlcl9Db25uZWN0b3JfdjAuNC4xL2NvbnRlbnQuanO1Uk1v2kAQvfMrJlYPUIHVSj3ZosiFbYtCgGLTNqoqZ4UnwQLW7u46NHL83zvrD3CSnir1Yu/OzL735s1YmUJQWsYbbbmdTSKUhhX7smZ+EPqL9WrMYAiW2vGUD47I9RblIOV3aPWpzF8u5j57Ubc78AH+1ihUnAgq/MpW/nQxNwVv7Hf22xORN5stvrFJGFwvmU9pgUfwUXd/WP6lt/TCyysv/MiC8WcCqUPL9YfZdBxOvKBJ/ey5nWMsouRo8yhi9yj0LFbEjrJrHVCpSi2aBAzfQ94BqOgjrjmxlhnbXFxKxbfQrSIqyeQG4WI4hAofHh/LN6N26qlZPZCoMykapKpcP6QIQypu9cW+B2xubAmX0/knq1fqgprJThOlryrt3bxic54b3geD6/wddMW8yTW1fY/STMFphlCQk6+tntvSWdRaL56Mw95y1ZLfa3dW2SfxV4ZKTyPy0KcNEndlvX2Ok1+W4SrRT+GXSCl/2Cfc4ORVSyWOOfYhk/v6TqeifLOVyQFtmQkd01+hiBqraqA+MaiUoLEZeMOEUiaSeJ5h7LnSzKRGdr0x7r9O4+ZVflJf0Bj89Sy46Z/NOmtzajUjyJOdA7d8r6jfMlaAcyprJmYmRd/ivO7/fUk6fwBQSwMEFAAAAAgAtgN3XW86ZSpqAQAA/gEAACwAAABTS0FQQV9XZWF0aGVyX0Nvbm5lY3Rvcl92MC40LjEvbWFuaWZlc3QuanNvbl2RT0sCQRjG736KYY4hq1Inb54jEjyGLOPuqNu2f5iZtYMI/fEgWOQhMMEKqQ7BBpuuJdSpj7Mz+x2a3VWMYBiY53nf3/vwTjcHALSQbTQxZWoHE2o4NiyD3Xxi2MjC8gFr+5VqBUSrQFyei4cRf7oCYhxE80BKMK3cdsKisqeUMlXHVCOGy9YOn03Flw8ymuRIhpgF0Xsob3Hhg3hyy19DMR6J/hREi6U8/DoQ92HcD+IbP+6vNhnGAV+EP5+V2mFNTM426vwNVA9KRZBF5C/fgH8M+KMv7pZ8OODDZyWL5WJiGTTJS2WsI0iZQ1ALw3rqth25if8lbcZcWi4UkGtQRUcMKS1HMUlhB+bBX7PtNRTT2roZsoE0s0Ucz9YlrAspJh1Dw+qpQ0xMks1sC5RjCntpk+bYDNtMzVaYxujKr2JaG2eZmsYJllPTKQAeZ+K6K8EkKvFsFbFkhO5onpXyGCIM9uq5Xu4XUEsDBBQAAAgIALYDd11HhTPsAQIAABwDAAAvAAAAU0tBUEFfV2VhdGhlcl9Db25uZWN0b3JfdjAuNC4xL+yEpOy5mOyViOuCtC50eHRtksFu00AQhu95inkCt4ECEreoCIFoRUTgwhVFggOtRBHiaJJtZVJXCZBVkmodOWrSJlUirWK3SSX30sfxzL4DY8epjITki3d35v/+f6byqlQuQbzUVP9B/RaeuUAdHc81H8G3TWvLKgKJId10AfUE57JQKFrw/mUZjOuSF5HXBZKSriV5Aszvn3js4PHQKjywYPvjl/3PVaCziI5c0rfUacGH9Ozpxkb1+9fq3sGn/b0DwFEE1D9Ef2TkZF3/0ALqDnG0pMtbICUSoVgr1IoxAS/H+EelhdFsXbJlpUYGIVRSV/dGYm2zgEMqwkkIVJuRr3JSj6zMgpEh32BLgelJ6o/AtAUOVLxYYn+c+ENH4CiMAx/IC8E0QzxppxDCN3Uv1/KxlbX4twNnJZZ4bZMvMQg5DxIqCxLevdlJAkLXNlIx0ICfUmMIpuPQ6SRRz1l9YmUeX7zd3WGpNhtLn9SdRC7w6WacwymsJkmeDXFwxR+eaHZghDbNqWGdhOzC5h3INqGjme9uUaq8rkAy5XQzqGevN2U+g/JucRNWF2kEHEh5m7mdzBbNu3g+zUHklyyd5GQlnuEDOV26+BUHEZSfPQcuodOQzfCc7xbGbWHzMOGn2pTjMJLf8o9sUONqLUDeks49UxvmQO/5MBDY5IB6Sf48BoXzZDJAvqCjwX/7/QVQSwMEFAAAAAgAtgN3XaBXkAI6BAAAUgsAACwAAABTS0FQQV9XZWF0aGVyX0Nvbm5lY3Rvcl92MC40LjEvYmFja2dyb3VuZC5qc81V72vbRhj+7r/izX2SwJHTFcaI8YLbZG1IupnYoYwxwkU+R1rkk3Z3ampcQ9dlJTQZ64dlyUZSNhbWFTIIWzsC218Uy//D3pNkW07cputgmzFI3L0/n+d5X5FQMpBKuLYixVzO9rlUsHCrvFKuzK98sDR/Y/59KAFxlArkdKFAA9cJV631JrXWfGtdoE/iUlm+tjh/fWW2XCuPd5NWnapXeVXKtZtVdOJsA6pMGR/lAEjhytW3p/BXqDbsDxkVXmueN/wqE3dcmxXWmKoqXnF4k89icJL/2y5vvYHP1XM+ZenLWXrB5bZyhDZfdKUiuY9NRLcRclu5Poc71HMRDlZlvM6EIeOHCW2M6zbAmEgOLEVXZ6xQeDOWVFQoedtVjkEarscQU2KagCn8jRixOSF8YZDuDwfRH8dQXShXytD79uvus+fR3uNo86D7dAeiB8fRd896u99DtLUP0ZOt6NGL7vZWd/vIIlhe52J95cBdYp+GTCqjyaSkaywP2WLH91HEm4RfrD1ldHlp0aiizPhaP5JuDO7dA4KNFNPG8cjyhbvmcpgolc7rEI0ntEVAlcNpk42gojU2HpPe3ha23X28Hz29D9Huo+jwPmBUiH78M3q4Ez35IoMBgGAqFFxXbik/rXg8OJVw1XNtTfF/idGYwdM4XZgsy6HSyKL3ulCd/fYC/90vT6LD573Nk95Xx73N01cAGAs4ziRxkmynQgVtSgsnwiDpeCywFjF1meOtZMZqXJXjK4oOT6OfDnsPjs5OsPa9h0NxgzHMi0Oxi5bmJWRT2eI2DChvMGU7NXZXGSKhell4efADfSmRvXYn4TphVDAZ4AvDC7pBXZW4j7i2bWo7bBoI9yel8gUjebAsK43YycijT1dGI8NA5oDNoQPjtl/HRtBhMCgut72wziSOiWoFU1cK2DEOC8wAYaE9iRsZsJZQNSbfIcNIq369labVvc8yDIwK7icwrXp8YiRN9ru2qBC0dS1sNNDWzMLc9tenh2b+Os6JoiqUmcPkoH+hs1641Id5XaFiXNVaActYOIxihamMUpNJ7JglciOIsm6qoynO2agrxEaEXLn49PmtdOhova6XNuPYwPmZTp5LaUITSu8OtnZqOWPphFDC2STxHl7Ra+y9udr1myRRCYDHNF59FovxmRItaGdOEfnXWMNF6MTeNkWJgcH0hGCWkSqNGPgG9ST6xRbTycNKo6He+hzFVv2g42XfbjLl+HUUzI25GiKagj4N7bJtswAZIzQIcDVSLebCJ9LneVAYpRB41MX37O3dpkc6HTNOB2Aph3FjBGEr7ixpTKP90sb6Wpoa7XGm32QsgLPTk+jzz6Jff4kXWG//NPr9AD+QEG0f9XZ+7n2T/SR2EvEO5KtEGI9Z5zK+s7v3H/F++Rfm/08/EpyyH7+dV8a/Sv5Lv2RvLoQR3HJ6cf8FUEsBAhQDFAAAAAgAtgN3XQjaqO/gAQAAHgQAACkAAAAAAAAAAAAAAIABAAAAAFNLQVBBX1dlYXRoZXJfQ29ubmVjdG9yX3YwLjQuMS9jb250ZW50LmpzUEsBAhQDFAAAAAgAtgN3XW86ZSpqAQAA/gEAACwAAAAAAAAAAAAAAIABJwIAAFNLQVBBX1dlYXRoZXJfQ29ubmVjdG9yX3YwLjQuMS9tYW5pZmVzdC5qc29uUEsBAhQDFAAACAgAtgN3XUeFM+wBAgAAHAMAAC8AAAAAAAAAAAAAAIAB2wMAAFNLQVBBX1dlYXRoZXJfQ29ubmVjdG9yX3YwLjQuMS/shKTsuZjslYjrgrQudHh0UEsBAhQDFAAAAAgAtgN3XaBXkAI6BAAAUgsAACwAAAAAAAAAAAAAAIABKQYAAFNLQVBBX1dlYXRoZXJfQ29ubmVjdG9yX3YwLjQuMS9iYWNrZ3JvdW5kLmpzUEsFBgAAAAAEAAQAaAEAAK0KAAAAAA==";
+      const KMA_EXTENSION_ZIP_BASE64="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";
       const KMA_EXTENSION_REQUEST_SOURCE="skapa-weather-page";
       const KMA_EXTENSION_RESPONSE_SOURCE="skapa-kma-extension";
-      const KMA_EXTENSION_REQUIRED_VERSION="0.4.1";
+      let kmaExtensionVersion="";
       const kmaExtensionPending=new Map();
       let kmaExtensionReady=false;
       let kmaExtensionSequence=0;
       function setKmaExtensionStatus(ready,version=""){
         const current=String(version||"");
-        const compatible=ready&&current===KMA_EXTENSION_REQUIRED_VERSION;
+        const compatible=ready&&["0.4.1","0.4.3"].includes(current);
+        kmaExtensionVersion=compatible?current:"";
         kmaExtensionReady=compatible;
         const status=$("kmaExtensionStatus");
         status.textContent=compatible?`연결됨 v${current}`:(ready?`업데이트 필요 v${current}`:"설치 필요");
@@ -6050,10 +6105,10 @@
       }
       function downloadKmaExtension(){
         try{
-          const binary=atob(KMA_EXTENSION_ZIP_BASE64_V041.replace(/\s+/g,"")),bytes=new Uint8Array(binary.length);
+          const binary=atob(KMA_EXTENSION_ZIP_BASE64.replace(/\s+/g,"")),bytes=new Uint8Array(binary.length);
           for(let i=0;i<binary.length;i+=1)bytes[i]=binary.charCodeAt(i);
           const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));
-          const link=document.createElement("a");link.href=url;link.download="SKAPA_Weather_Connector_v0.4.2.zip";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+          const link=document.createElement("a");link.href=url;link.download="SKAPA_Weather_Connector_v0.4.3.zip";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
         }catch(_){toast("확장프로그램 설치파일을 만들지 못했습니다.");}
       }
       function setKmaExtensionHelp(open){$("kmaExtensionHelpModal").hidden=!open;document.body.style.overflow=open?"hidden":"";if(open)$("closeKmaExtensionHelp").focus();}
@@ -6072,7 +6127,7 @@
         clearTimeout(pending.timer);kmaExtensionPending.delete(String(data.requestId));pending.resolve(data.response||{ok:false,error:"확장프로그램 응답이 없습니다."});
       });
       function requestThroughKmaExtension(type,payload,timeout=30000){
-        if(!kmaExtensionReady)return Promise.reject(new Error("SKAPA 기상자료 연결기 v0.4.2을 설치하고 ‘파일 URL에 대한 액세스 허용’을 켠 뒤 화면을 새로고침하세요."));
+        if(!kmaExtensionReady)return Promise.reject(new Error("SKAPA 기상자료 연결기 v0.4.3을 설치하고 ‘파일 URL에 대한 액세스 허용’을 켠 뒤 화면을 새로고침하세요."));
         const requestId=`${Date.now()}-${++kmaExtensionSequence}`;
         return new Promise((resolve,reject)=>{
           const timer=setTimeout(()=>{kmaExtensionPending.delete(requestId);reject(new Error("기상청 자료 연결기 응답 시간이 초과되었습니다."));},timeout);
@@ -6259,11 +6314,10 @@
         return Number.isInteger(month)&&month>=1&&month<=12?month:null;
       }
       function parsePm10(text){
-        const days=new Set();let rowCount=0;
-        String(text).split(/\r?\n/).forEach(line=>{const value=line.trim();if(!value||value.startsWith("#"))return;const cols=value.split(/[\s,]+/);const tm=(cols.find(c=>/^\d{10,12}$/.test(c))||"");const tmIndex=cols.indexOf(tm);const pm=numeric(cols[tmIndex+2]);if(tm.length>=8&&pm!==null){rowCount++;if(pm>=150)days.add(tm.slice(0,8));}});
-        return {days,rowCount};
+        const days=new Set(),observedDays=new Set();let rowCount=0;
+        String(text).split(/\r?\n/).forEach(line=>{const value=line.trim();if(!value||value.startsWith("#"))return;const cols=value.split(/[\s,]+/);const tm=(cols.find(c=>/^\d{10,12}$/.test(c))||"");const tmIndex=cols.indexOf(tm);const pm=numeric(cols[tmIndex+2]);if(tm.length>=8&&pm!==null&&pm>=0){observedDays.add(tm.slice(0,8));rowCount++;if(pm>=150)days.add(tm.slice(0,8));}});
+        return {days,rowCount,observedDays};
       }
-      function averageMonths(map,key,sy,ey){return Array.from({length:12},(_,i)=>{let sum=0;for(let y=sy;y<=ey;y++)sum+=map[key].get(`${y}-${i+1}`)||0;return sum/(ey-sy+1);});}
       function annualScale(record,key,scale=1){const value=numeric(pick(record,key));return value===null?null:value/scale;}
       function makeAnnualRows(monthly1,monthly2,annual1,annual2){
         const values=(source,key)=>source.map(row=>numeric(pick(row,key)));
@@ -6343,7 +6397,7 @@
       }
       function weatherKeyErrorMessage(error){
         const raw=String(error?.message||error||"알 수 없는 오류");
-        if(!kmaExtensionReady||/연결기|확장프로그램|file URL|파일 URL/i.test(raw))return "연결기 미연결: 확장프로그램 v0.4.2 설치 및 파일 URL 접근 허용을 확인하세요. ("+raw+")";
+        if(!kmaExtensionReady||/연결기|확장프로그램|file URL|파일 URL/i.test(raw))return "연결기 미연결: 확장프로그램 v0.4.3 설치 및 파일 URL 접근 허용을 확인하세요. ("+raw+")";
         if(/403|forbidden|access.denied|승인|permission|not.authorized|limited/i.test(raw))return "서비스 접근 거부: 해당 API의 이용신청·승인 상태와 인증키 권한을 확인하세요. ("+raw+")";
         if(/401|invalid|SERVICE_KEY|auth|인증|등록되지|key.is.not/i.test(raw))return "인증키 오류 가능성: 키 종류와 복사값을 확인하세요. ("+raw+")";
         if(/시간이 초과|timeout|timed.out/i.test(raw))return "응답 시간 초과: 네트워크·서비스 상태 또는 연결기를 확인하세요. ("+raw+")";
@@ -6400,6 +6454,58 @@
         }
         const error=new Error(`${label}: ${lastError?.message||"API 호출 실패"}`);error.kind=lastError?.kind||"failed";throw error;
       }
+      $("workdayStart").addEventListener("change",()=>{
+        holidayRequestId++;
+        $("loadWorkdayHolidays").disabled=false;
+        state.holidayRows=[];
+        state.monthly.holiday.fill(null);
+        if(state.workdayOverrides)delete state.workdayOverrides.holiday;
+        renderWorkday();
+      });
+      $("loadWorkdayHolidays").addEventListener("click",async()=>{
+        const button=$("loadWorkdayHolidays"), status=$("holidayStatus");
+        const year=Number($("workdayStart").value.slice(0,4));
+        const key=$("publicDataApiKey").value.trim();
+        if(!year||!key){status.textContent="착공일과 공공데이터포털 인증키를 입력하세요.";return;}
+        if(kmaExtensionVersion!=="0.4.3"){status.textContent="특일 정보 조회에는 기상자료 연결기 v0.4.3이 필요합니다.";return;}
+        const request=++holidayRequestId;
+        button.disabled=true;
+        status.textContent="법정공휴일을 불러오는 중입니다.";
+        try{
+          const years=Array.from({length:4},(_,i)=>year+i);
+          const rows=await mapLimit(years,2,async year=>{
+            const url=new URL("https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo");
+            url.search=new URLSearchParams({ServiceKey:key,solYear:String(year),numOfRows:"100",pageNo:"1"});
+            const items=await fetchPublicItems(url,`${year}년 특일 정보`);
+            const holidays=new Set(items.filter(item=>pick(item,"isHoliday")==="Y").map(item=>String(pick(item,"locdate"))).filter(date=>/^\d{8}$/.test(date)&&date.startsWith(String(year))));
+            if(!holidays.size)throw new Error(`${year}년 공휴일 자료가 비어 있습니다.`);
+            const months=workdayMonthDays.map((_,i)=>{
+              const month=String(i+1).padStart(2,"0");
+              let count=0;
+              for(let day=1;day<=daysInMonth(year,i+1);day++){
+                const date=`${year}${month}${String(day).padStart(2,"0")}`;
+                if(new Date(Date.UTC(year,i,day)).getUTCDay()===0||holidays.has(date))count++;
+              }
+              return count;
+            });
+            return [year,...months];
+          });
+          if(request!==holidayRequestId)return;
+          state.holidayRows=rows;
+          state.monthly.holiday=workdayMonthDays.map((_,i)=>{
+            const average=mean(rows.map(row=>row[i+1]));
+            return (i===0?Math.floor(average*10):Math.round(average*10))/10;
+          });
+          if(state.workdayOverrides)delete state.workdayOverrides.holiday;
+          button.disabled=false;
+          renderWorkday();
+          saveSettings();
+        }catch(error){
+          if(request===holidayRequestId)status.textContent=error.message||"공휴일을 불러오지 못했습니다.";
+        }finally{
+          if(request===holidayRequestId)button.disabled=false;
+        }
+      });
       function yearbookSeries(record,definition){
         const convert=value=>{if(value===null||value===undefined||String(value).trim()==="")return null;if(definition.text)return direction16(value);const number=numeric(value);return number===null?null:number/(definition.scale||1);};
         return [...Array.from({length:12},(_,index)=>convert(pick(record,`va_mon_${String(index+1).padStart(2,"0")}`))),convert(pick(record,"va_ann"))];
@@ -6424,31 +6530,43 @@
         if(panel.hidden){panel.hidden=false;panel.open=true;}
         if(keepAtBottom)list.scrollTop=list.scrollHeight;
       }
-      async function loadWeatherDataV062(){
+      async function loadWeatherDataV062(retry=false){
         if(stationCatalog.asos.length){applyAnnualSelection();applyAsosSelection();}if(stationCatalog.pm.length)applyPmSelection();
         const button=$("loadAnnualApi"),publicKey=$("publicDataApiKey").value.trim(),kmaKey=$("kmaApiKey").value.trim(),annualStation=$("annualStationCode").value.trim(),restrictionStation=$("stationCode").value.trim(),pmStation=$("pmStationCode").value.trim();
         const ay1=Number($("annualStart").value),ay2=Number($("annualEnd").value),ry1=Number($("recentStart").value),ry2=Number($("recentEnd").value);
         if(!publicKey)throw new Error("공공데이터포털 일반 인증키(Decoding)를 입력하고 저장하세요.");
-        if(!kmaExtensionReady)throw new Error("SKAPA 기상자료 연결기 v0.4.2을 설치한 뒤 화면을 새로고침하세요.");
+        if(!kmaExtensionReady)throw new Error("SKAPA 기상자료 연결기 v0.4.3을 설치한 뒤 화면을 새로고침하세요.");
         if(!/^\d+$/.test(annualStation)||!/^\d+$/.test(restrictionStation))throw new Error("30년 자연조건·ASOS 지점번호를 확인하세요.");
         if(!Number.isInteger(ay1)||!Number.isInteger(ay2)||ay2<ay1||ay2-ay1+1>40)throw new Error("30년 자연조건 조사기간은 1~40년 범위로 설정하세요.");
         if(!Number.isInteger(ry1)||!Number.isInteger(ry2)||ry2<ry1||ry2-ry1+1>15)throw new Error("작업제한 조사기간은 1~15년 범위로 설정하세요.");
         const annualYears=Array.from({length:ay2-ay1+1},(_,i)=>ay1+i),recentYears=Array.from({length:ry2-ry1+1},(_,i)=>ry1+i),pmEnabled=Boolean(kmaKey&&/^\d+$/.test(pmStation));
         const yearbookTasks=annualYears.flatMap(year=>YEARBOOK_DEFINITIONS.map(definition=>({year,definition}))),dailyTaskMap=new Map(),pmMonths=pmEnabled?recentYears.flatMap(year=>Array.from({length:12},(_,i)=>({year,month:i+1}))):[];
         annualYears.forEach(year=>dailyTaskMap.set(`${annualStation}-${year}`,{station:annualStation,year}));recentYears.forEach(year=>dailyTaskMap.set(`${restrictionStation}-${year}`,{station:restrictionStation,year}));const dailyTasks=[...dailyTaskMap.values()];
-        const total=yearbookTasks.length+dailyTasks.length+pmMonths.length;let done=0,failedRequests=0;
+        const signature=JSON.stringify([annualStation,restrictionStation,pmStation,ay1,ay2,ry1,ry2]);
+        if(!retry||weatherRunCache?.signature!==signature){
+          weatherRunCache={signature,yearbookResults:new Map(),dailyMap:new Map(),pmMap:new Map(),incompleteAsosYears:new Set()};
+        }
+        const {yearbookResults,dailyMap,pmMap,incompleteAsosYears}=weatherRunCache;
+        const yearbookQueue=yearbookTasks.filter(({year,definition})=>!yearbookResults.has(`${year}-${definition.endpoint}`)||
+          ![undefined,"yearbook-unavailable"].includes(yearbookResults.get(`${year}-${definition.endpoint}`).errorType));
+        const dailyQueue=dailyTasks.filter(({station,year})=>{
+          const expected=(Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/86400000;
+          return incompleteAsosYears.has(`${station}-${year}`)||(dailyMap.get(`${station}-${year}`)?.length||0)<expected;
+        });
+        const pmQueue=pmMonths.filter(({year,month})=>(pmMap.get(`${year}-${month}`)?.observedDays.size||0)<daysInMonth(year,month));
+        const total=yearbookQueue.length+dailyQueue.length+pmQueue.length;let done=0,failedRequests=0;
         let currentPhase="기상연보 API", lastCompletedAt=Date.now();
         const step=(label,failed=false)=>{lastCompletedAt=Date.now();if(failed)failedRequests++;setProgress("annualLoadProgress",++done,total,`${label}${failed?" · 응답 실패(다음 자료 계속)":""}${failedRequests?` · 누적 실패 ${failedRequests}건`:""}`,failed?"error":"");};
         const heartbeat=setInterval(()=>{
           if(!button.disabled)return;
           const seconds=Math.floor((Date.now()-lastCompletedAt)/1000);
-          if(seconds>=8)setProgress("annualLoadProgress",done,total,`${currentPhase} 응답 대기 ${seconds}초 · 요청은 최대 30초 후 실패 처리하고 다음 자료로 진행합니다${failedRequests?` · 누적 실패 ${failedRequests}건`:""}`);
+          if(seconds>=8)setProgress("annualLoadProgress",done,total,`${currentPhase} 응답 대기 ${seconds}초${failedRequests?` · 누적 실패 ${failedRequests}건`:""}`);
         },1000);
         button.disabled=true;setStatus("pending","기상자료 불러오는 중");[["annualSourcePill","연보 조회 중"],["asosSourcePill","ASOS 조회 중"],["pmSourcePill",pmEnabled?"PM10 조회 중":"인증키 없음"],["annualApiAuthStatus","연보 조회 중"],["asosApiAuthStatus","ASOS 조회 중"]].forEach(([id,label])=>{$(id).textContent=label;$(id).className="pill pending";});
         try{
           initClimateStore();defaultClimateYears(annualYears);
-          const yearbookResults=new Map(),dailyMap=new Map(),dailyErrors=new Map(),pmMap=new Map(),pmErrors=new Map();
-          await mapLimit(yearbookTasks,3,async({year,definition})=>{
+          const dailyErrors=new Map(),pmErrors=new Map();
+          await mapLimit(yearbookQueue,3,async({year,definition})=>{
             const resultKey=`${year}-${definition.endpoint}`;
             try{const url=publicDataUrl("SfcYearlyInfoService",definition.endpoint,{year,station:annualStation},publicKey),items=await fetchPublicItems(url,`기상연보 ${year}년 ${definition.endpoint}`);yearbookResults.set(resultKey,{items});step(`${year}년 기상연보`);}
             catch(error){const message=error.message||"API 호출 실패",unavailable=/발간되지 않은 기간|미발간|미수록/i.test(message),errorType=unavailable?"yearbook-unavailable":(error.kind||"failed");yearbookResults.set(resultKey,{items:[],errorType,message});if(!unavailable){appendAnnualLoadError(message);if(state.climateIssues.length<20)state.climateIssues.push(message);}step(`${year}년 ${unavailable?"연보 API 미수록":"기상연보 실패"}`,!unavailable);}
@@ -6466,10 +6584,10 @@
             });
           }));
           currentPhase="ASOS 일자료 API";
-          await mapLimit(dailyTasks,1,async({station,year})=>{
+          await mapLimit(dailyQueue,1,async({station,year})=>{
             await requestDelay(250);
             const dataKey=`${station}-${year}`;
-            try{const url=publicDataUrl("AsosDalyInfoService","getWthrDataList",{numOfRows:999,dataCd:"ASOS",dateCd:"DAY",startDt:`${year}0101`,endDt:`${year}1231`,stnIds:station},publicKey),items=await fetchPublicItems(url,`ASOS ${station} ${year}년`);dailyMap.set(dataKey,items);step(`${year}년 ASOS ${station}`);}
+            try{const url=publicDataUrl("AsosDalyInfoService","getWthrDataList",{numOfRows:999,dataCd:"ASOS",dateCd:"DAY",startDt:`${year}0101`,endDt:`${year}1231`,stnIds:station},publicKey),items=await fetchPublicItems(url,`ASOS ${station} ${year}년`);if(items.length>=(dailyMap.get(dataKey)?.length||0))dailyMap.set(dataKey,items);step(`${year}년 ASOS ${station}`);}
             catch(error){const message=error.message||"API 호출 실패";dailyErrors.set(dataKey,message);appendAnnualLoadError(message);if(state.climateIssues.length<20)state.climateIssues.push(error.message);step(`${year}년 ASOS ${station} 실패`,true);}
           });
           let dailyFallbackValueCount=0;
@@ -6486,35 +6604,106 @@
           });
           if(!yearbookValueCount&&!dailyFallbackValueCount)throw new Error("기상연보와 ASOS 일자료에서 30년 자연조건 값을 한 건도 받지 못했습니다. 인증키·활용신청·지점번호를 확인하세요.");
           currentPhase="PM10 월별 API";
-          await mapLimit(pmMonths,2,async({year,month})=>{await requestDelay(100);const key=`${year}-${month}`;try{const last=daysInMonth(year,month),url=apiUrl("typ01/url/kma_pm10.php",{tm1:`${year}${String(month).padStart(2,"0")}010000`,tm2:`${year}${String(month).padStart(2,"0")}${String(last).padStart(2,"0")}2359`,stn:pmStation},kmaKey),parsed=parsePm10(await fetchKmaStable(url,`PM10 ${pmStation} ${year}년 ${month}월`));pmMap.set(key,parsed);step(`${year}년 ${month}월 PM10`);}catch(error){const message=error.message||"API 호출 실패";pmErrors.set(key,message);appendAnnualLoadError(message);if(state.climateIssues.length<20)state.climateIssues.push(error.message);step(`${year}년 ${month}월 PM10 실패`,true);}});
-          recentYears.forEach(year=>{const values=Array.from({length:12},(_,index)=>{const key=`${year}-${index+1}`,parsed=pmMap.get(key);return pmErrors.has(key)||!parsed?.rowCount?null:parsed.days.size;}),annualValue=values.some(value=>value!==null)?sum(values.filter(value=>value!==null)):null;if(annualYears.includes(year)){const statuses=values.map((value,index)=>pmErrors.has(`${year}-${index+1}`)?"failed":value===null?"no-data":"pm10");setClimateYear("pm10",year,[...values,annualValue],[...statuses,annualValue===null?(statuses.includes("failed")?"failed":"no-data"):"pm10"]);state.climateErrorDetails.pm10[year]=[...values.map((value,index)=>pmErrors.get(`${year}-${index+1}`)||(value===null?(pmEnabled?"PM10 응답에 유효 레코드가 없습니다.":"PM10 인증키가 없어 조회하지 않았습니다."):value===0?"PM10 판정값: 정상 0":"PM10 판정값")),annualValue===null?"연간 PM10 산정값이 없습니다.":""];}});
-          const maps={high:new Map(),low:new Map(),rain:new Map(),wind:new Map(),snowLand:new Map(),snowSea:new Map(),fog:new Map(),pm:new Map()};
-          recentYears.forEach(year=>{const rows=dailyMap.get(`${restrictionStation}-${year}`)||[];for(let month=1;month<=12;month++){const monthRows=rows.filter(row=>recordMonth(row)===month),metrics=dailyMetrics(monthRows),key=`${year}-${month}`;maps.high.set(key,metrics.highDays||0);maps.low.set(key,metrics.lowDays||0);maps.rain.set(key,metrics.rain10||0);maps.wind.set(key,metrics.wind10Days||0);maps.snowLand.set(key,metrics.snowLand||0);maps.snowSea.set(key,metrics.snowSea||0);maps.fog.set(key,metrics.fogDays||0);maps.pm.set(key,pmMap.get(key)?.days.size||0);}});
-          state.monthly={...emptyMonthly()};["high","low","rain","wind","snowLand","snowSea","fog","pm"].forEach(key=>state.monthly[key]=averageMonths(maps,key,ry1,ry2));
-          state.yearly=recentYears.map(year=>{const totalKey=key=>Array.from({length:12},(_,index)=>maps[key].get(`${year}-${index+1}`)||0).reduce((a,b)=>a+b,0);return[year,totalKey("high"),totalKey("low"),totalKey("rain"),totalKey("wind"),totalKey("snowLand"),totalKey("snowSea"),totalKey("fog"),totalKey("pm")];});
+          await mapLimit(pmQueue,2,async({year,month})=>{await requestDelay(100);const key=`${year}-${month}`;try{const last=daysInMonth(year,month),url=apiUrl("typ01/url/kma_pm10.php",{tm1:`${year}${String(month).padStart(2,"0")}010000`,tm2:`${year}${String(month).padStart(2,"0")}${String(last).padStart(2,"0")}2359`,stn:pmStation},kmaKey),parsed=parsePm10(await fetchKmaStable(url,`PM10 ${pmStation} ${year}년 ${month}월`));if(parsed.observedDays.size>=(pmMap.get(key)?.observedDays.size||0))pmMap.set(key,parsed);step(`${year}년 ${month}월 PM10`);}catch(error){const message=error.message||"API 호출 실패";pmErrors.set(key,message);appendAnnualLoadError(message);if(state.climateIssues.length<20)state.climateIssues.push(error.message);step(`${year}년 ${month}월 PM10 실패`,true);}});
+          recentYears.forEach(year=>{const values=Array.from({length:12},(_,index)=>{const key=`${year}-${index+1}`,parsed=pmMap.get(key);return !parsed?.rowCount?null:parsed.days.size;}),annualValue=values.some(value=>value!==null)?sum(values.filter(value=>value!==null)):null;if(annualYears.includes(year)){const statuses=values.map((value,index)=>pmErrors.has(`${year}-${index+1}`)?"failed":value===null?"no-data":"pm10");setClimateYear("pm10",year,[...values,annualValue],[...statuses,annualValue===null?(statuses.includes("failed")?"failed":"no-data"):"pm10"]);state.climateErrorDetails.pm10[year]=[...values.map((value,index)=>pmErrors.get(`${year}-${index+1}`)||(value===null?(pmEnabled?"PM10 응답에 유효 레코드가 없습니다.":"PM10 인증키가 없어 조회하지 않았습니다."):value===0?"PM10 판정값: 정상 0":"PM10 판정값")),annualValue===null?"연간 PM10 산정값이 없습니다.":""];}});
+          const metricKeys=["high","low","rain","wind","snowLand","snowSea","fog","pm"];
+          const sourceKeys=["highDays","lowDays","rain10","wind10Days","snowLand","snowSea","fogDays"];
+          const maps=Object.fromEntries(metricKeys.map(key=>[key,new Map()]));
+          const gaps=[];
+          let pmMissing=0,asosMissing=0;
+          incompleteAsosYears.clear();
+          recentYears.forEach(year=>{
+            const sourceKey=`${restrictionStation}-${year}`;
+            const rows=dailyMap.get(sourceKey)||[];
+            workdayMonthDays.forEach((_,i)=>{
+              const month=i+1,key=`${year}-${month}`;
+              const monthRows=rows.filter(row=>recordMonth(row)===month);
+              const expected=daysInMonth(year,month);
+              const available=new Set(monthRows.map(row=>String(pick(row,"tm","date","obsrDt")).replace(/\D/g,"").slice(0,8))).size;
+              if(available<expected){
+                asosMissing++;
+                incompleteAsosYears.add(sourceKey);
+                gaps.push(`ASOS ${restrictionStation} · ${year}년 ${month}월: 일자료 ${available}/${expected}일`);
+              }
+              const metrics=dailyMetrics(monthRows);
+              const numericSources={
+                highDays:["ta_max","max_ta"],lowDays:["ta_min","min_ta"],wind10Days:["ws_max","max_ws"]
+              };
+              sourceKeys.forEach((source,index)=>{
+                const fields=numericSources[source];
+                const measured=fields?monthRows.filter(row=>fieldNumber(row,...fields)!==null).length:available;
+                maps[metricKeys[index]].set(key,measured?metrics[source]:null);
+                if(fields&&measured<available){
+                  incompleteAsosYears.add(sourceKey);
+                  const label={highDays:"최고기온",lowDays:"최저기온",wind10Days:"최대풍속"}[source];
+                  gaps.push(`ASOS ${restrictionStation} · ${year}년 ${month}월 ${label}: 유효 관측 ${measured}/${available}일`);
+                }
+              });
+              const parsed=pmMap.get(key);
+              maps.pm.set(key,parsed?.rowCount?parsed.days.size:null);
+              if(!parsed?.rowCount){
+                pmMissing++;
+                gaps.push(`PM10 ${pmStation||"지점 미선택"} · ${year}년 ${month}월: ${pmEnabled?"유효 응답 없음":"인증키 또는 관측소 확인 필요"}`);
+              }else if(parsed.observedDays.size<expected){
+                pmMissing++;
+                gaps.push(`PM10 ${pmStation} · ${year}년 ${month}월: 관측일 ${parsed.observedDays.size}/${expected}일`);
+              }
+            });
+          });
+          state.workdayGaps=gaps;
+          state.workdaySource=JSON.stringify([restrictionStation,pmStation,String(ry1),String(ry2)]);
+          $("retryWeatherGaps").hidden=!gaps.length&&!failedRequests;
+          state.fogObserved=[];
+          metricKeys.forEach(key=>{
+            state.monthly[key]=workdayMonthDays.map((_,i)=>{
+              const values=recentYears.map(year=>maps[key].get(`${year}-${i+1}`)).filter(value=>value!==null);
+              const average=mean(values);
+              if(key==="fog"){
+                state.fogObserved[i]=average;
+                return average===null?null:average*0.3;
+              }
+              return average;
+            });
+            Object.entries(state.workdayOverrides?.[key]||{}).forEach(([i,value])=>state.monthly[key][i]=value);
+          });
+          state.yearly=recentYears.map(year=>[year,...metricKeys.map(key=>{
+            const total=strictSum(workdayMonthDays.map((_,i)=>maps[key].get(`${year}-${i+1}`)));
+            return key==="fog"&&total!==null?Math.round(total*3)/10:total;
+          })]);
           const fallbackYears=annualYears.filter(year=>Object.values(state.climateStatus).some(group=>(group[year]||[]).includes("asos-fallback")));
           const yearbookUnavailableYears=annualYears.filter(year=>YEARBOOK_DEFINITIONS.every(definition=>yearbookResults.get(`${year}-${definition.endpoint}`)?.errorType==="yearbook-unavailable"));
           state.loaded=true;state.annualHistory=annualYears.map(year=>({year,source:fallbackYears.includes(year)?"yearbook+asos":"yearbook"}));
           const latestYear=annualYears.at(-1),stationName=findStationRecord(stationCatalog.asos,"",annualStation)?.name||`지점 ${annualStation}`,rain=state.climateData.rainTotal?.[latestYear]?.[12]??null,temp=state.climateData.tempAvg?.[latestYear]?.[12]??null,rainDays=state.climateData.rain10?.[latestYear]?.[12]??null;
           $("annualCardTitle").textContent=`${ay1}–${ay2} 자연조건 월·연도 통계`;$("annualCardSubtitle").textContent=`${stationName}(${annualStation}) · 지상기상연보 공식값 우선 · ASOS 보완 ${fallbackYears.length}개 연도`;$("annualHeroKicker").textContent=`KMA Yearbook + ASOS Daily · ${ay1}–${ay2}`;$("annualHeroBadge").textContent=`${stationName} ${annualStation} · ${annualYears.length}년`;
           $("annualRainTotal").innerHTML=rain===null?"—":`${fmt(rain)} <small>mm</small>`;$("annualAvgTemp").innerHTML=temp===null?"—":`${fmt(temp)} <small>℃</small>`;$("annualRainDays").innerHTML=rainDays===null?"—":`${fmt(rainDays)} <small>일</small>`;$("restrictionHeroBadge").textContent=`${ry1}–${ry2} · ASOS${pmEnabled?"·PM10":""} 연계`;$("restrictionNotice").textContent=`${ry1}–${ry2}년 공공데이터포털 ASOS ${restrictionStation}${pmEnabled?`·PM10 ${pmStation}`:""} 자료를 조건별로 집계했습니다.`;
-          [["annualSourcePill",fallbackYears.length?"연보·ASOS 보완 완료":"공식통계 완료"],["asosSourcePill","집계 완료"],["annualApiAuthStatus","연결 완료"],["asosApiAuthStatus","연결 완료"]].forEach(([id,label])=>{$(id).textContent=label;$(id).className="pill good";});$("pmSourcePill").textContent=pmEnabled?"집계 완료":"인증키 없음";$("pmSourcePill").className=`pill ${pmEnabled?"good":"pending"}`;$("pmApiAuthStatus").textContent=pmEnabled?"연결 완료":"활용신청 확인";$("pmApiAuthStatus").className=`pill ${pmEnabled?"good":"pending"}`;
-          const failures=state.climateIssues.length,firstError=state.climateIssues[0]||"",coverage=`연보 API 미수록 ${yearbookUnavailableYears.length}개 연도 · ASOS 보완 ${fallbackYears.length}개 연도`;setProgress("annualLoadProgress",done,total,`기상연보·ASOS 보완·작업제한자료 집계 완료 · ${coverage}${failures?` · 확인 ${failures}건 · 첫 오류: ${firstError}`:""}`,failures?"error":"good");setStatus(failures?"error":"",failures?"일부 API 요청 실패":"기상자료 집계 완료");renderAll();saveSettings();toast(failures?"오류 셀에 마우스를 올리면 실제 원인이 표시됩니다.":`30년 자연조건을 불러왔습니다. ${coverage}`);
+          [["annualSourcePill",fallbackYears.length?"연보·ASOS 보완 완료":"공식통계 완료"],["asosSourcePill","집계 완료"],["annualApiAuthStatus","연결 완료"],["asosApiAuthStatus","연결 완료"]].forEach(([id,label])=>{$(id).textContent=label;$(id).className="pill good";});$("pmSourcePill").textContent=pmEnabled?(pmMissing?`자료 부족 ${pmMissing}개월`:"집계 완료"):"인증키·지점 확인";$("pmSourcePill").className=`pill ${pmEnabled&&!pmMissing?"good":"pending"}`;$("pmApiAuthStatus").textContent=pmEnabled?(pmMissing?"자료 확인 필요":"연결 완료"):"활용신청 확인";$("pmApiAuthStatus").className=`pill ${pmEnabled&&!pmMissing?"good":"pending"}`;
+          if(incompleteAsosYears.size){$("asosSourcePill").textContent=asosMissing?`일자료 부족 ${asosMissing}개월`:"관측 항목 확인 필요";$("asosSourcePill").className="pill pending";}
+          const failures=failedRequests,firstError=state.climateIssues[0]||"",coverage=`연보 API 미수록 ${yearbookUnavailableYears.length}개 연도 · ASOS 보완 ${fallbackYears.length}개 연도${gaps.length?` · 작업제한 자료 누락 ${gaps.length}건`:""}`;setProgress("annualLoadProgress",done,total,`기상연보·ASOS 보완·작업제한자료 집계 완료 · ${coverage}${failures?` · 확인 ${failures}건 · 첫 오류: ${firstError}`:""}`,failures?"error":"good");setStatus(failures?"error":gaps.length?"pending":"",failures?"일부 API 요청 실패":gaps.length?"작업제한 자료 확인 필요":"기상자료 집계 완료");renderAll();saveSettings();toast(failures?"오류 셀에 마우스를 올리면 실제 원인이 표시됩니다.":`30년 자연조건을 불러왔습니다. ${coverage}`);
         }catch(error){setProgress("annualLoadProgress",done,total,error.message||"기상자료 호출 오류","error");setStatus("error","설정 확인 필요");throw error;}finally{clearInterval(heartbeat);button.disabled=false;}
       }
       function showLoadError(targetId,error){const message=error.message||"API 호출 중 오류가 발생했습니다.";if(!$(targetId).classList.contains("error")){$(targetId).textContent=message;$(targetId).className="api-load-progress error";setStatus("error","설정 확인 필요");}toast(message);}
-      $("loadAnnualApi").addEventListener("click",()=>{
+      function runWeatherLoad(retry){
+        if($("loadAnnualApi").disabled)return;
+        $("retryWeatherGaps").disabled=true;
         $("annualErrorLog").replaceChildren();
         $("annualErrorPanel").hidden=true;
-        loadWeatherDataV062().catch(error=>{
+        loadWeatherDataV062(retry).catch(error=>{
           appendAnnualLoadError(error.message||"API 호출 중 오류가 발생했습니다.");
           showLoadError("annualLoadProgress",error);
-        });
-      });
+        }).finally(()=>{$("retryWeatherGaps").disabled=false;});
+      }
+      $("loadAnnualApi").addEventListener("click",()=>runWeatherLoad(false));
+      $("retryWeatherGaps").addEventListener("click",()=>runWeatherLoad(true));
 
 
       function renderAll(){renderAnnual();renderYearly();renderWorkday();}
       loadSettings(); renderAll(); setView("setup");
+      if(state.loaded){
+        const gaps=state.workdayGaps?.length||0;
+        $("annualLoadProgress").textContent=gaps?`저장된 자료 복원 · 작업제한 자료 누락 ${gaps}건`:"저장된 기상자료와 산정 결과를 복원했습니다.";
+        $("retryWeatherGaps").hidden=true;
+        setStatus(gaps?"pending":"",gaps?"저장된 자료 확인 필요":"저장된 자료 복원");
+      }
       setApiKeyState(Boolean($("kmaApiKey").value),Boolean($("publicDataApiKey").value));
     })();
   </script>
