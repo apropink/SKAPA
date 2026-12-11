@@ -5635,6 +5635,19 @@
                   <div class="weather-request-health" data-request-health></div>
                 </div>
                   </div>
+                  <div class="station-picker no-print" style="margin:8px 0">
+                    <p class="card-subtitle">관측기간은 지점 이력 기준이며 항목별 실제 자료 확보·결측 여부는 자료 조회 후 확인합니다.</p>
+                    <p class="card-subtitle" id="stationPeriodCoverage" role="status">관측 개시정보 확인 전</p>
+                    <details>
+                      <summary>관측기간 보완 (공식 지점정보 CSV)</summary>
+                      <p class="card-subtitle"><a href="https://data.kma.go.kr/tmeta/stn/selectStnList.do" target="_blank" rel="noopener noreferrer">기상자료개방포털 → 관측지점정보</a>에서 자료 종류별 CSV를 내려받아 적용합니다. 지점번호·시작일·종료일 기준이며 종류가 다른 파일은 각각 등록하세요.</p>
+                      <div class="station-catalog-actions">
+                        <label for="stationMetaKind">자료 종류</label><select id="stationMetaKind"><option value="asos">ASOS</option><option value="pm">PM10</option><option value="wave">파랑 부이</option></select>
+                        <label for="stationMetaFile">지점정보 CSV</label><input id="stationMetaFile" type="file" accept=".csv,text/csv" />
+                      </div>
+                      <p id="stationMetaStatus" class="card-subtitle" role="status"></p>
+                    </details>
+                  </div>
                   <label class="multi-station-toggle"><input type="checkbox" id="multiStations" />다중 관측소 및 관측기간 적용</label>
                   <div class="weather-station-fields">
                     <fieldset class="station-picker" id="annualStationPicker">
@@ -5648,6 +5661,7 @@
                     <input type="hidden" id="stationCode" value="152" />
                     <input type="hidden" id="weatherStationName" value="울산 (152)" />
                     <p class="card-subtitle">30년 자연조건과 작업제한용 ASOS에 공통 적용합니다.</p>
+                    <p class="card-subtitle" id="asosPeriodSummary" role="status"></p>
                     <p class="card-subtitle" id="legacyStationNotice" hidden>이전 파일에 저장된 결과는 당시 관측소의 자료입니다. 새 조회부터 현재 기준 ASOS가 적용됩니다.</p>
                     <div class="station-picker">
                       <strong>PM10 연결 관측소</strong>
@@ -7114,23 +7128,112 @@
       const ASOS_LOCATION_ALIASES={"90":"강원 고성군 토성면"};
       const stationDisplayName=item=>`${item.name}${ASOS_LOCATION_ALIASES[item.code]?` · ${ASOS_LOCATION_ALIASES[item.code]}`:""}`;
       const stationLabel=item=>`${stationDisplayName(item)} (${item.code})`;
-      const openYearLabel=year=>year?` · ${year}년 개시`:"";
-      const stationStartFields=["tm_st","obsOpenYear","obsOpenYr","obsOpenYy","obsOpenDate","obsOpenYmd",
-        "obsrOpenYear","obsrOpenYr","obsrOpenYy","obsStartYear","obsStartDate","obsStDt",
-        "stnStartDate","openYear","openYr","openYy","openDate"];
-      function stationOpenYear(value){
-        const text=String(value??"").trim();
-        const match=text.match(/^(\d{4})(?:\d{2}(?:\d{2}(?:\d{2}(?:\d{2}(?:\d{2})?)?)?)?|[-/.]\d{1,2}(?:[-/.]\d{1,2})?(?:[ T]\d{2}:\d{2}(?::\d{2})?)?|년)?$/);
-        const year=Number(match?.[1]);
-        return year>=1800&&year<=Number(kstStamp().slice(0,4))?year:null;
+      const stationStartFields=["obs_start_year","obs_start_date","obsOpenYear","obsOpenYr","obsOpenYy","obsOpenDate","obsOpenYmd","obsrOpenYear","obsrOpenYr","obsrOpenYy","obsStartYear","obsStartDate","obsStDt","stnStartDate","openYear","openYr","openYy","openDate","tm_st","startDate","startDt","시작일","관측시작일"];
+      const stationEndFields=["tm_ed","endDate","endDt","obsEndDate","stnEndDate","종료일","관측종료일"];
+      function stationDate(value){
+        let raw=String(value??"").trim().replace(/년\s*/g,"-").replace(/월\s*/g,"-").replace(/일\s*/g,"").replace(/\s*[-/.]\s*/g,"-").replace(/-$/,"");
+        let m=raw.match(/^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?|(\d{2})(?:(\d{2})(?:\d{2}(?:\d{2}(?:\d{2})?)?)?)?)?$/);
+        if(!m)return null;
+        const y=Number(m[1]),month=m[2]||m[4],day=m[3]||m[5],mo=Number(month),d=Number(day);
+        if(y<1800||y>9999||(month&&(mo<1||mo>12))||(day&&(d<1||d>new Date(Date.UTC(y,mo,0)).getUTCDate())))return null;
+        return m[1]+(month?"-"+String(mo).padStart(2,"0"):"")+(day?"-"+String(d).padStart(2,"0"):"");
       }
-      function observationOpenYear(record){
+      function stationStartDate(record){
         for(const field of stationStartFields){
-          const year=stationOpenYear(pick(record,field));
-          if(year)return year;
+          const date=stationDate(pick(record,field));
+          if(date&&Number(date.slice(0,4))<=Number(kstStamp().slice(0,4)))return date;
         }
         return null;
       }
+      function stationEndDate(record){
+        for(const field of stationEndFields){const date=stationDate(pick(record,field));if(date)return date;}
+        return null;
+      }
+      function stationOpenYear(value){
+        const date=stationDate(value),year=Number(date?.slice(0,4));
+        return year>=1800&&year<=Number(kstStamp().slice(0,4))?year:null;
+      }
+      function observationOpenYear(record){return stationOpenYear(stationStartDate(record));}
+      function stationCoverageLabel(item){
+        const start=item?.openDate||String(item?.openYear||"");
+        if(!stationOpenYear(start))return " · 개시 미확인";
+        const now=Number(kstStamp().slice(0,4)),end=stationDate(item?.endDate),endYear=Number(end?.slice(0,4));
+        const last=endYear>=Number(start.slice(0,4))&&endYear<=now?endYear:now;
+        return " · 개시 "+start.replaceAll("-",".")+(endYear&&endYear<=now?" ~ "+end.replaceAll("-","."):"")+" · 경과 약 "+(last-Number(start.slice(0,4)))+"년";
+      }
+      const importedStationPeriods={asos:new Map(),pm:new Map(),wave:new Map()};
+      function applyStationMeta(kind,rows){
+        for(const item of rows){
+          const imported=importedStationPeriods[kind].get(normalizedStationCode(item.code));
+          if(!imported)continue;
+          if(!item.openDate||imported.openDate<item.openDate){item.openDate=imported.openDate;item.openYear=stationOpenYear(imported.openDate);}
+          else if(!item.openYear)item.openYear=stationOpenYear(item.openDate);
+          if(imported.active)item.endDate=null;
+          else if(imported.endDate&&(!item.endDate||imported.endDate>item.endDate))item.endDate=imported.endDate;
+        }
+      }
+      function parseStationMetaCsv(text){
+        const rows=[];let row=[],field="",quoted=false;
+        for(let i=0;i<text.length;i++){
+          const ch=text[i];
+          if(ch==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++;}else quoted=!quoted;}
+          else if(!quoted&&(ch===","||ch==="\t")){row.push(field.trim());field="";}
+          else if(!quoted&&(ch==="\n"||ch==="\r")){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(field.trim());if(row.some(Boolean))rows.push(row);row=[];field="";}
+          else field+=ch;
+        }
+        if(quoted)throw new Error("CSV 따옴표 형식이 올바르지 않습니다.");
+        row.push(field.trim());if(row.some(Boolean))rows.push(row);
+        const names=rows.shift()?.map(x=>x.replace(/^\uFEFF/,"").replace(/\s/g,"").toLowerCase())||[];
+        const col=aliases=>names.findIndex(x=>aliases.includes(x));
+        const ci=col(["지점","지점번호","관측지점번호","stnid","stn_id","stn"]);
+        const si=col(["시작일","관측시작일","관측개시일","개시일","tm_st","tmst","startdate","obs_start_year","관측개시연도"]);
+        const ei=col(["종료일","관측종료일","tm_ed","tmed","enddate"]);
+        if(ci<0||si<0)throw new Error("지점번호 및 시작일 열이 포함된 공식 지점정보 CSV를 선택하세요.");
+        const periods=new Map();
+        for(const cols of rows){
+          if(!/^\d{1,6}$/.test(cols[ci]||""))continue;
+          const start=stationDate(cols[si]);
+          if(!stationOpenYear(start))continue;
+          const code=normalizedStationCode(cols[ci]),end=ei<0?null:stationDate(cols[ei]);
+          if(end&&end<start)continue;
+          const old=periods.get(code),active=ei>=0&&(!String(cols[ei]||"").trim()||Number(end?.slice(0,4))>Number(kstStamp().slice(0,4)));
+          periods.set(code,{openDate:old&&old.openDate<start?old.openDate:start,endDate:old?.endDate&&(!end||old.endDate>end)?old.endDate:end,active:Boolean(old?.active||active)});
+        }
+        return periods;
+      }
+      function stationPeriodWarnings(item,first,last){
+        if(!item?.openYear)return "개시 미확인";
+        const end=stationDate(item.endDate),endYear=Number(end?.slice(0,4));
+        if(Number.isFinite(first)&&first<item.openYear)return "설정 시작연도가 확인된 개시연도보다 빠름";
+        if(endYear&&endYear<=Number(kstStamp().slice(0,4))&&last>endYear)return "설정 종료연도가 지점 이력 종료연도보다 늦음";
+        return "연도 범위상 검토 가능 · 실제 자료는 조회 후 확인";
+      }
+      function updateStationPeriodSummary(){
+        const groups=[["ASOS",stationCatalog.asos],["PM10",stationCatalog.pm],["부이",waveStations]];
+        $("stationPeriodCoverage").textContent=groups.map(([name,rows])=>name+" "+rows.filter(item=>item.openYear).length+"/"+rows.length+"개 개시정보 확인").join(" · ");
+        const items=activeAsosStations();
+        $("asosPeriodSummary").textContent=items.map(item=>{
+          const record=findStationRecord(stationCatalog.asos,"",item.code)||item;
+          const first=Number(item.start||$("annualStart").value),last=Number(item.end||$("annualEnd").value);
+          return stationLabel(item)+stationCoverageLabel(record)+" · "+stationPeriodWarnings(record,first,last);
+        }).join(" / ");
+      }
+      $("stationMetaFile").addEventListener("change",async event=>{
+        const input=event.currentTarget,kind=$("stationMetaKind").value,file=input.files?.[0];
+        if(!file)return;
+        try{
+          const bytes=await file.arrayBuffer();let text;
+          try{text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}catch(_){text=new TextDecoder("euc-kr").decode(bytes);}
+          const periods=parseStationMetaCsv(text);
+          if(!periods.size)throw new Error("유효한 지점번호와 시작일을 찾지 못했습니다.");
+          importedStationPeriods[kind]=periods;
+          applyStationMeta(kind,kind==="wave"?waveStations:stationCatalog[kind]);
+          $("stationMetaStatus").textContent=kind+" · "+periods.size+"개 지점 이력 적용 (현재 세션)";
+          waveStationOptions($("waveStation").value,$("waveStationName").value);
+          renderStationControls();
+        }catch(error){$("stationMetaStatus").textContent=error.message||"CSV 읽기 실패";}
+        finally{input.value="";}
+      });
       async function fetchStationOpenYears(path,key){
         // Allow for publication of the monthly bulletin before requesting it.
         const kst=new Date(Date.now()+9*3600000);
@@ -7143,11 +7246,11 @@
           if(!Array.isArray(records))return years;
           for(const record of records){
             const rawCode=String(pick(record,"stn_id","stn","stn_cd","station_id","station_code")??"").trim();
-            const openYear=observationOpenYear(record);
+            const openDate=stationStartDate(record),openYear=stationOpenYear(openDate);
             if(!/^\d+$/.test(rawCode)||!openYear)continue;
             const code=normalizedStationCode(rawCode);
-            if(years.has(code)&&years.get(code)!==openYear)conflicts.add(code);
-            years.set(code,openYear);
+            if(years.has(code)&&stationOpenYear(years.get(code))!==openYear)conflicts.add(code);
+            if(!years.has(code)||openDate.length>years.get(code).length)years.set(code,openDate);
           }
           for(const code of conflicts)years.delete(code);
           return years;
@@ -7156,12 +7259,12 @@
       function parseStationCatalog(payload){
         let rows=[];
         if(Array.isArray(payload)){
-          rows=payload.map(item=>({code:String(pick(item,"stn_id","stnid","stn")||"").trim(),name:String(pick(item,"stn_ko","stnko","stn_name","name")||"").trim(),lon:numeric(pick(item,"lon","longitude")),lat:numeric(pick(item,"lat","latitude")),openYear:observationOpenYear(item)}));
+          rows=payload.map(item=>({code:String(pick(item,"stn_id","stnid","stn")||"").trim(),name:String(pick(item,"stn_ko","stnko","stn_name","name")||"").trim(),lon:numeric(pick(item,"lon","longitude")),lat:numeric(pick(item,"lat","latitude")),openYear:observationOpenYear(item),openDate:stationStartDate(item),endDate:stationEndDate(item)}));
         }else{
-          const splitColumns=line=>line.includes("|")?line.replace(/^\||\|$/g,"").split("|").map(value=>value.trim()):line.split(/\s+/);
+          const splitColumns=line=>line.includes("|")?line.replace(/^\||\|$/g,"").split("|").map(value=>value.trim()):line.includes(",")?line.split(",").map(value=>value.trim()):line.split(/\s+/);
           const lines=String(payload).split(/\r?\n/),headerLine=[...lines].reverse().find(line=>{if(!/^\s*#/.test(line))return false;const keys=splitColumns(line.replace(/^\s*#\s*/,"").trim()).map(nk);return keys.some(key=>["stnid","stn"].includes(key))&&keys.some(key=>["stnko","stnname","name"].includes(key));});
           const header=headerLine?splitColumns(headerLine.replace(/^\s*#\s*/,"").trim()).map(nk):[];
-          const startIndex=header.findIndex(key=>stationStartFields.some(field=>nk(field)===key));
+          const startIndex=header.findIndex(key=>stationStartFields.some(field=>nk(field)===key)),endIndex=header.findIndex(key=>stationEndFields.some(field=>nk(field)===key));
           const codeIndex=header.findIndex(key=>["stnid","stn"].includes(key)),nameIndex=header.findIndex(key=>["stnko","stnname","name"].includes(key));
           const lonIndex=header.findIndex(key=>["lon","longitude"].includes(key)),latIndex=header.findIndex(key=>["lat","latitude"].includes(key));
           rows=lines.map(line=>line.trim()).filter(line=>line&&!line.startsWith("#")).map(line=>{
@@ -7171,10 +7274,10 @@
             const lon=numeric(lonIndex>=0?cols[lonIndex]:null)??nums.find(x=>x.value>=120&&x.value<=135)?.value??null;
             const lat=numeric(latIndex>=0?cols[latIndex]:null)??nums.find(x=>x.value>=30&&x.value<=40)?.value??null;
             const korean=cols.filter(value=>/[가-힣]/.test(value)),name=String(nameIndex>=0?cols[nameIndex]||"":korean[0]||"").trim()||`지점 ${code}`;
-            return {code,name,lon,lat,openYear:stationOpenYear(cols[startIndex])};
+            return {code,name,lon,lat,openYear:stationOpenYear(cols[startIndex]),openDate:stationDate(cols[startIndex]),endDate:stationDate(cols[endIndex])};
           });
         }
-        const unique=new Map();rows.filter(item=>/^\d+$/.test(item.code)&&item.name).forEach(item=>unique.set(item.code,item));
+        const unique=new Map();rows.filter(item=>/^\d+$/.test(item.code)&&item.name).forEach(item=>{const old=unique.get(item.code);if(old?.openDate&&(!item.openDate||old.openDate<item.openDate)){item.openDate=old.openDate;item.openYear=old.openYear;}unique.set(item.code,item);});
         return [...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,"ko"));
       }
       function findStationRecord(items,value,code=""){
@@ -7266,7 +7369,7 @@
         const previous=$("pmOverrideTarget").value;
         $("pmOverrideTarget").replaceChildren(...active.map(item=>{
           const row=findStationRecord(stationCatalog.asos,"",item.code);
-          return new Option(stationLabel(item)+openYearLabel(row?.openYear),item.code);
+          return new Option(stationLabel(item)+stationCoverageLabel(row),item.code);
         }));
         if(active.some(item=>item.code===previous))$("pmOverrideTarget").value=previous;
         $("pmOverrideTargetField").hidden=!$("multiStations").checked;
@@ -7275,8 +7378,9 @@
         $("pmStationSummary").replaceChildren(...active.map(asos=>{
           const item=document.createElement("li"),pm=pmConnection(asos);
           const mode=pm&&({same:"동일 지점",nearest:"최근접 지점",manual:"직접 지정"}[pm.mode]);
-          const openYear=pm&&findStationRecord(stationCatalog.pm,"",pm.code)?.openYear;
-          item.textContent=`${$("multiStations").checked?stationLabel(asos)+" → ":""}${pm?`${stationLabel(pm)}${openYearLabel(openYear)} · ${mode}`:"연결 지점 없음 · 관측소 목록을 불러오거나 직접 지정하세요."}`;
+          const pmRecord=pm&&findStationRecord(stationCatalog.pm,"",pm.code);
+          const first=Number(asos.start||$("recentStart").value),last=Number(asos.end||$("recentEnd").value);
+          item.textContent=`${$("multiStations").checked?stationLabel(asos)+" → ":""}${pm?`${stationLabel(pm)}${stationCoverageLabel(pmRecord)} · ${mode} · ${stationPeriodWarnings(pmRecord,first,last)}`:"연결 지점 없음 · 관측소 목록을 불러오거나 직접 지정하세요."}`;
           return item;
         }));
         $("pmAvailability").hidden=!state.workdayGaps?.some(message=>message.startsWith("PM10 "))||
@@ -7374,8 +7478,9 @@
           const button=document.createElement("button");
           button.type="button";
           button.dataset.station=item.code;
-          button.textContent=stationLabel(item)+openYearLabel(item.openYear);
-          button.title=button.textContent;
+          button.textContent=stationLabel(item);
+          const meta=document.createElement("small");meta.style.display="block";meta.style.fontSize="10px";meta.style.opacity=".9";meta.textContent=stationCoverageLabel(item).slice(3);button.append(meta);
+          button.title=stationLabel(item)+stationCoverageLabel(item);
           button.setAttribute("aria-pressed",String(selected.has(item.code)));
           button.disabled=weatherLoadRunning;
           button.addEventListener("click",()=>chooseStation(kind,item.code));
@@ -7393,6 +7498,7 @@
         renderPmConnections();
         renderStationGrid("annual");
         renderStationGrid("pm");
+        updateStationPeriodSummary();
         const fieldset=$("annualStationPeriods");
         fieldset.replaceChildren(...(multiple?sharedPeriods().map(item=>{
             const row=document.createElement("fieldset"),legend=document.createElement("legend");
@@ -7478,10 +7584,17 @@
           const results=await Promise.allSettled(checks.map(async([label,url])=>{
             const finish=tracker.start(label);
             try{
-              const rows=parseStationCatalog(await fetchKmaCatalog(url,label,(name,attempt,delay)=>{
+              let rows=parseStationCatalog(await fetchKmaCatalog(url,label,(name,attempt,delay)=>{
                 $("stationCatalogStatus").textContent=`${name} · ${(delay/1000).toFixed(1)}초 뒤 재요청 ${attempt}/3회`;
               }));
               if(!rows.length)throw new Error(`${label} · 응답에서 관측소 목록을 판독하지 못했습니다.`);
+              if(label==="PM10 목록"&&rows.some(item=>!item.openYear)){
+                try{
+                  const structured=new URL(url);structured.searchParams.set("disp","1");
+                  const details=parseStationCatalog(await fetchKma(structured,true));
+                  for(const item of rows){const match=findStationRecord(details,"",item.code);if(match?.openYear){item.openYear=match.openYear;item.openDate=match.openDate;item.endDate=match.endDate;}}
+                }catch(_){/* 목록은 유지하고 개시 미확인으로 표시 */}
+              }
               finish();
               return rows;
             }catch(error){
@@ -7495,6 +7608,7 @@
           const asos=asosResult.value??stationCatalog.asos;
           const pm=pmResult.value??stationCatalog.pm;
           stationCatalog={asos,pm};
+          applyStationMeta("asos",asos);applyStationMeta("pm",pm);
           setSharedAsos(selectedAsos());
           updatePmLinks();
           syncPmSelection();
@@ -7508,7 +7622,7 @@
           if(asosResult.status==="fulfilled"&&asos.some(item=>!item.openYear)){
             void fetchStationOpenYears("typ02/openApi/SfcMtlyInfoService/getSfcStnLstTbl",apiKey).then(years=>{
               if(stationCatalog.asos!==asos||!years.size)return;
-              asos.forEach(item=>{item.openYear??=years.get(normalizedStationCode(item.code));});
+              asos.forEach(item=>{const date=years.get(normalizedStationCode(item.code));if(!item.openYear&&date){item.openDate=date;item.openYear=stationOpenYear(date);}});
               renderStationControls();
             });
           }
@@ -7582,7 +7696,7 @@
         const query=waveQuery(),data=state.waveData;
         return validWaveData(data)&&data.code===query.code&&data.start===query.start&&data.end===query.end?data:null;
       }
-      const waveStationLabel=item=>(item.name?`${item.name} (${item.code})`:item.code)+openYearLabel(item.openYear);
+      const waveStationLabel=item=>(item.name?`${item.name} (${item.code})`:item.code)+stationCoverageLabel(item);
       function waveStationOptions(code="",name=""){
         const list=$("waveStation");
         const stations=[...waveStations];
@@ -7615,7 +7729,8 @@
         $("waveStationField").hidden=automatic;
         const status=$("waveSelectionStatus");
         if(!automatic){
-          status.textContent=waveStations.length||$("waveStation").value?"":"부이 목록을 불러온 뒤 직접 지정하세요.";
+          const record=findStationRecord(waveStations,"",$("waveStation").value);
+          status.textContent=record?waveStationLabel(record)+" · "+stationPeriodWarnings(record,Number($("recentStart").value),Number($("recentEnd").value)):$("waveStation").value?"관측 개시 미확인":"부이 목록을 불러온 뒤 직접 지정하세요.";
           return;
         }
         const basis=waveBasisStation();
@@ -7625,7 +7740,7 @@
           $("waveStationBasis").value=basis.code;
           const {item,distance}=nearest;
           setWaveStation(item.code,item.name);
-          status.textContent=`${waveStationLabel(item)} · ${stationLabel(basis)} 기준 ${fmt(distance,1)} km`;
+          status.textContent=`${waveStationLabel(item)} · ${stationLabel(basis)} 기준 ${fmt(distance,1)} km · ${stationPeriodWarnings(item,Number($("recentStart").value),Number($("recentEnd").value))}`;
           return;
         }
         if(basis&&$("waveStationBasis").value===basis.code&&$("waveStation").value){
@@ -7665,7 +7780,7 @@
           }
           const lon=numeric(pick(record,"LON","LONGITUDE")),lat=numeric(pick(record,"LAT","LATITUDE"));
           const hasCoordinates=lon>0&&lon<=180&&lat>0&&lat<=90;
-          if(hasCoordinates||!stations.has(code))stations.set(code,{code,name,lon:hasCoordinates?lon:null,lat:hasCoordinates?lat:null,openYear:observationOpenYear(record)});
+          if(hasCoordinates||!stations.has(code))stations.set(code,{code,name,lon:hasCoordinates?lon:null,lat:hasCoordinates?lat:null,openYear:observationOpenYear(record),openDate:stationStartDate(record),endDate:stationEndDate(record)});
         }
         return [...stations.values()].sort((a,b)=>a.name.localeCompare(b.name,"ko"));
       }
@@ -7800,13 +7915,14 @@
         const savedName=$("waveStationName").value;
         const name=stations.find(item=>item.code===selected)?.name||(!savedName.includes("\uFFFD")?savedName:"");
         waveStations=stations;
+        applyStationMeta("wave",stations);updateStationPeriodSummary();
         $("waveStationName").value=name;
         waveStationOptions(selected,name);
         $("waveFetchStatus").textContent=`부이 관측소 ${stations.length}개를 불러왔습니다.`;
         if(stations.some(item=>!item.openYear)){
           void fetchStationOpenYears("typ02/openApi/SeaMtlyInfoService/getObsOpenYear",key).then(years=>{
             if(waveStations!==stations||!years.size)return;
-            stations.forEach(item=>{item.openYear??=years.get(normalizedStationCode(item.code));});
+            stations.forEach(item=>{const date=years.get(normalizedStationCode(item.code));if(!item.openYear&&date){item.openDate=date;item.openYear=stationOpenYear(date);}});updateStationPeriodSummary();
             waveStationOptions($("waveStation").value,$("waveStationName").value);
             if(isOffshore())renderWaveSelection();
             renderStationExplorer();
@@ -8555,7 +8671,7 @@
         return kind==="wave"?waveStations:stationCatalog[kind];
       }
       function explorerLabel(kind,item){
-        return kind==="wave"?waveStationLabel(item):stationLabel(item)+openYearLabel(item.openYear);
+        return kind==="wave"?waveStationLabel(item):stationLabel(item)+stationCoverageLabel(item);
       }
       function mapPosition(lon,lat){
         const {west,east,south,north}=mapBounds;
@@ -8670,7 +8786,7 @@
           const row=document.createElement("li"),button=document.createElement("button");
           button.type="button";
           button.className="weather-button";
-          button.textContent=`${explorerLabel(kind,item)} · ${fmt(distance,1)} km${item.openYear?"":" · 개시연도 미확인"}`;
+          button.textContent=`${explorerLabel(kind,item)} · ${fmt(distance,1)} km`;
           button.addEventListener("click",()=>showExplorerStation(kind,item));
           row.append(button);
           return row;
@@ -8718,7 +8834,7 @@
         const applyHint=kind==="wave"? "지정하면 일자료 관측기간 전체에 이 부이를 사용합니다."
           :kind==="pm"?`${stationLabel(context.basis)}에 연결된 PM10 관측소를 변경합니다.`
           :$("multiStations").checked?"추가 후 지점별 관측기간을 지정하세요.":"30년 자연조건과 ASOS 일자료의 기준 관측소를 변경합니다.";
-        $("stationMapInfo").textContent=`위도 ${fmt(selected.lat,4)}° · 경도 ${fmt(selected.lon,4)}°${Number.isFinite(distance)?` · 기준 지점에서 ${fmt(distance,1)} km`:""}${action?" · "+applyHint:""}`;
+        $("stationMapInfo").textContent=`위도 ${fmt(selected.lat,4)}° · 경도 ${fmt(selected.lon,4)}°${Number.isFinite(distance)?` · 기준 지점에서 ${fmt(distance,1)} km`:""}${action?" · "+applyHint:""} · ${stationPeriodWarnings(selected,context.first,context.last)}`;
         $("applyExplorerStation").hidden=!action;
         $("applyExplorerStation").textContent=action;
         $("applyExplorerStation").disabled=weatherLoadRunning||stationCatalogRunning||waveBusy||projectImportRunning||projectExportRunning;
@@ -8732,14 +8848,15 @@
         renderExplorerCandidates();
         renderExplorerMap();
       }
-      function zoomStationMap(next){
+      function zoomStationMap(next,anchorX,anchorY){
         const viewport=$("stationMapViewport"),stage=$("stationMapStage");
-        const x=(viewport.scrollLeft+viewport.clientWidth/2)/stage.offsetWidth;
-        const y=(viewport.scrollTop+viewport.clientHeight/2)/stage.offsetHeight;
+        const ax=anchorX??viewport.clientWidth/2,ay=anchorY??viewport.clientHeight/2;
+        const x=(viewport.scrollLeft+ax)/stage.offsetWidth;
+        const y=(viewport.scrollTop+ay)/stage.offsetHeight;
         mapZoom=Math.min(4,Math.max(1,next));
         stage.style.width=`${mapZoom*100}%`;
-        viewport.scrollLeft=mapZoom===1?0:x*stage.offsetWidth-viewport.clientWidth/2;
-        viewport.scrollTop=mapZoom===1?0:y*stage.offsetHeight-viewport.clientHeight/2;
+        viewport.scrollLeft=mapZoom===1?0:x*stage.offsetWidth-ax;
+        viewport.scrollTop=mapZoom===1?0:y*stage.offsetHeight-ay;
         $("stationMapZoomOut").disabled=mapZoom===1;
         $("stationMapZoomIn").disabled=mapZoom===4;
       }
@@ -8760,18 +8877,29 @@
       $("stationMapReset").addEventListener("click",()=>zoomStationMap(1));
       $("stationMapZoomIn").addEventListener("click",()=>zoomStationMap(mapZoom*1.5));
       $("stationMapZoomOut").disabled=true;
-      $("stationBaseMap").addEventListener("pointerdown",event=>{
-        if(event.pointerType==="touch"||event.button!==0)return;
-        const view=$("stationMapViewport");
-        mapDrag={x:event.clientX,y:event.clientY,left:view.scrollLeft,top:view.scrollTop};
-        event.currentTarget.setPointerCapture(event.pointerId);
+      const mapViewport=$("stationMapViewport");
+      mapViewport.addEventListener("wheel",event=>{
+        event.preventDefault();
+        const rect=mapViewport.getBoundingClientRect();
+        zoomStationMap(mapZoom*(event.deltaY<0?1.2:1/1.2),event.clientX-rect.left-mapViewport.clientLeft,event.clientY-rect.top-mapViewport.clientTop);
+      },{passive:false});
+      mapViewport.addEventListener("contextmenu",event=>event.preventDefault());
+      mapViewport.addEventListener("pointerdown",event=>{
+        if(event.pointerType==="touch"||event.button!==2)return;
+        event.preventDefault();
+        mapDrag={x:event.clientX,y:event.clientY,left:mapViewport.scrollLeft,top:mapViewport.scrollTop,id:event.pointerId};
+        mapViewport.setPointerCapture(event.pointerId);
+        mapViewport.style.cursor="grabbing";
       });
-      $("stationBaseMap").addEventListener("pointermove",event=>{
-        if(!mapDrag)return;
-        $("stationMapViewport").scrollLeft=mapDrag.left+mapDrag.x-event.clientX;
-        $("stationMapViewport").scrollTop=mapDrag.top+mapDrag.y-event.clientY;
+      mapViewport.addEventListener("pointermove",event=>{
+        if(!mapDrag||event.pointerId!==mapDrag.id)return;
+        mapViewport.scrollLeft=mapDrag.left+mapDrag.x-event.clientX;
+        mapViewport.scrollTop=mapDrag.top+mapDrag.y-event.clientY;
       });
-      $("stationBaseMap").addEventListener("lostpointercapture",()=>{mapDrag=null;});
+      function finishMapDrag(){mapDrag=null;mapViewport.style.cursor="";}
+      mapViewport.addEventListener("pointerup",finishMapDrag);
+      mapViewport.addEventListener("pointercancel",finishMapDrag);
+      mapViewport.addEventListener("lostpointercapture",finishMapDrag);
       $("applyExplorerStation").addEventListener("click",()=>{
         if(!explorerSelected||weatherLoadRunning||stationCatalogRunning||waveBusy||projectImportRunning||projectExportRunning)return;
         const {kind,code}=explorerSelected,context=explorerContext(kind);
