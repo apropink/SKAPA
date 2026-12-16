@@ -2581,13 +2581,13 @@
                     </div>
                   </div>
                   <div class="badanuri-link-controls">
-                    <a class="badanuri-bookmarklet" id="badanuriBookmarklet" href="#" draggable="true" title="이 버튼을 브라우저 즐겨찾기 막대로 끌어다 놓으세요.">SKAPA 자료전송 v3.3.1</a>
+                    <a class="badanuri-bookmarklet" id="badanuriBookmarklet" href="#" draggable="true" title="이 버튼을 브라우저 즐겨찾기 막대로 끌어다 놓으세요.">SKAPA 자료전송 v3.3.1 (신규 연동)</a>
                     <a class="badanuri-bookmarklet" id="badanuriDiagnosticBookmarklet" href="#" draggable="true" style="grid-column:1/-1;background:#fff8e8;border-color:#d8ae48;color:#785117;" title="크롬 즐겨찾기 막대에 끌어놓고 바다누리 화면에서 실행하세요.">연결 진단 v3.3.1 (선택)</a>
                     <button class="badanuri-open-button" id="openBadanuriObservation" type="button">바다누리 최극조위·편차계산표 자료화면 열기</button>
                   </div>
                   <p class="badanuri-link-guide" style="color:#9a6700;font-weight:800;">검토 관측소·기간 선택 → 바다누리 자료화면 열기 → 즐겨찾기 자료전송 순서로 사용하세요. 관측소 식별값은 서버 응답과 대조합니다.</p>
-                  <p class="badanuri-link-guide">기존 즐겨찾기를 삭제하고 ‘SKAPA 자료전송 v3.3.1’을 즐겨찾기 막대(Ctrl+Shift+B)에 끌어다 놓으세요. 바다누리에서 ‘조석 성과’ 목록을 표시한 뒤 새 즐겨찾기를 실행하세요.</p>
-                  <p class="badanuri-link-guide">실제 사이트 연동 검증 중입니다. 전송 실패 시 연결 진단 즐겨찾기를 실행하고 바다누리에서 직접 조회하세요. 연도별 고극조위 또는 편차가 누락되면 전송을 중단하고 기존 값을 유지합니다.</p>
+                  <p class="badanuri-link-guide">기존 즐겨찾기를 삭제하고 ‘SKAPA 자료전송 v3.3.1 (신규 연동)’을 즐겨찾기 막대(Ctrl+Shift+B)에 끌어다 놓으세요. 바다누리 화면이 열리면 새 즐겨찾기를 실행하세요.</p>
+                  <p class="badanuri-link-guide">관측소와 기간에 따라 제공되는 자료가 다릅니다. 전송 실패 시 연결 진단 즐겨찾기를 실행하고 바다누리에서 직접 조회하세요. 연도별 고극조위 또는 편차가 누락되면 전송을 중단하고 기존 값을 유지합니다.</p>
                   <div class="badanuri-link-status" id="badanuriLinkStatus" role="status" aria-live="polite">바다누리 통합자료 연계 대기</div>
                 </div>
 
@@ -3489,11 +3489,10 @@
         const RESULT = "SKAPA_BADANURI_RESULT";
         const ERROR = "SKAPA_BADANURI_ERROR";
         // 바다누리 조석 성과 조회 경로
-        const DATA_URL = "/oceandata/service/reference/getTideCalData.do"; // 사용자가 Network에서 확인한 현재 호출 경로
-        const SEA_LEVEL_URL = "/oceangrid/gis/category/observe/ccSeaLvl.json?type=07"; // 별도 미검증: 실패 시 원자료 유지
+        const DATA_URL = "/oceandata/service/reference/getTideCalData.do";
+        const SEA_LEVEL_URL = "/oceangrid/gis/category/observe/ccSeaLvl.json?type=07";
         const BASE_URL = "/oceandata/service/reference/getTideCalBase.do";
-        // 실측 확인된 대응관계만 기본값으로 사용한다. 나머지는 현행 관측소 기본정보 API로 검증한다.
-        const VERIFIED_OLD_IDS = { "DT_0063": "469" };
+        const STATION_URL = "/oceandata/service/reference/getObsStation.do";
         const VERIFIED_OLD_ID_PREFIX = "skapa_tide_verified_oldid_v8_";
         const fieldInfo = [
           ["am_max_tide_plus_gap", "오전고조", "+"], ["am_max_tide_minus_gap", "오전고조", "-"],
@@ -3501,7 +3500,6 @@
           ["pm_max_tide_plus_gap", "오후고조", "+"], ["pm_max_tide_minus_gap", "오후고조", "-"],
           ["pm_min_tide_plus_gap", "오후저조", "+"], ["pm_min_tide_minus_gap", "오후저조", "-"]
         ];
-        const compact = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
         const finite = (value) => {
           const text = String(value ?? "").trim();
           if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(text)) return NaN;
@@ -3509,17 +3507,11 @@
           return Number.isFinite(number) ? number : NaN;
         };
         const observedHighValue = (row, prefix) => {
-          const entries = Object.entries(row || {}).filter(([key]) => {
-            const normalized = compact(key);
-            return normalized.startsWith(compact(prefix)) && !/(time|hour|minute|gap|plus|minus|month|day|date|시각|편차)/.test(normalized);
-          });
-          const preferred = entries.filter(([key]) => /(obs|real|actual|measure|실측)/.test(compact(key)));
-          for (const [, value] of preferred) {
-            const number = finite(value);
-            if (Number.isFinite(number) && (number < 0 || number >= 1000)) throw new Error("실측조위 범위 확인 필요"); if (Number.isFinite(number)) return number;
-          }
-          // 실측값이 없거나 결측인 경우 추산조위를 실측값으로 간주하지 않는다.
-          return NaN;
+          // 편차계산표의 실측 고조위. 추산값(*_pre_level)은 사용하지 않는다.
+          const field = prefix.replace(/_tide$/, "_level");
+          const number = finite(Object.hasOwn(row, field) ? row[field] : row[prefix + "_obs"]);
+          if (number >= 2000) throw new Error("실측조위 범위 확인 필요");
+          return number;
         };
         if (location.origin !== "https://" + BADANURI_HOST) {
           alert("바다누리 해양정보 화면에서 실행하세요.");
@@ -3667,19 +3659,33 @@
           return rows.find(row => String(row?.obs_post_id || '').trim() === code) || null;
         };
         const resolveOldId = async (stationCode, stationName) => {
+          let lastError = "";
+          try {
+            const payload = await postForm(STATION_URL, { obsType: "DT" });
+            const list = rowsOf(payload, "stations").map(normalizeRow);
+            const entry = list.find(r => r.obs_post_id === stationCode);
+            if (entry && /^\d{1,6}$/.test(String(entry.old_id))) {
+              const oldId = String(entry.old_id);
+              const station = await verifiedBaseStation(oldId, stationCode);
+              if (!station) throw new Error("관측소 기본정보 코드 불일치");
+              try { localStorage.setItem(VERIFIED_OLD_ID_PREFIX + stationCode, oldId); } catch (_) {}
+              return { station, oldId };
+            }
+            lastError = "조석 성과 목록에 해당 관측소가 없습니다.";
+          } catch (err) { lastError = err.message; }
           await ensureTideCategory();
           const candidates = [];
           const add = id => {
             if (/^\d{1,6}$/.test(String(id || '')) && !candidates.includes(String(id))) candidates.push(String(id));
           };
           try { add(localStorage.getItem(VERIFIED_OLD_ID_PREFIX + stationCode)); } catch (_) {}
-          add(VERIFIED_OLD_IDS[stationCode]);
+
           for (let attempt = 0; attempt < 16; attempt++) {
             for (const id of stationFromPage(stationCode, stationName)) add(id);
             if (candidates.length) break;
             await new Promise(resolve => setTimeout(resolve, 250));
           }
-          let lastError = '';
+
           for (let i = 0; i < candidates.length; i++) {
             const oldId = candidates[i];
             update(`현재 관측소 기본정보 검증 중… (${i + 1}/${candidates.length})`, null, i, candidates.length);
@@ -3695,7 +3701,7 @@
             normalizeStationName(el.textContent).includes(normalizeStationName(stationName))
           ).slice(0, 5).map(el => `${String(el.textContent || '').trim()}[${String(el.value || '').trim()}]`).join(', ');
           throw new Error(`선택 관측소 ${stationName || stationCode} (${stationCode})에 해당하는 oldId를 확인하지 못했습니다. ` +
-            `구형 목록 API는 제거했습니다. 현재 바다누리에서 '조석 성과'를 선택해 관측소 목록을 표시한 뒤 다시 눌러보세요.` +
+            `바다누리에서 '조석 성과'를 선택해 관측소 목록을 표시한 뒤 다시 눌러보세요.` +
             (nearOptions ? ` / 화면의 후보: ${nearOptions}` : ' / 현재 화면에서 관측소 선택 목록을 찾지 못했습니다.') +
             (lastError ? ` / 기본정보 조회 오류: ${lastError}` : ''));
         };
@@ -3726,7 +3732,7 @@
               if (value >= 1000) throw new Error("편차 범위 확인 필요");
               if (!deviationBest || value > deviationBest.value) {
                 const rawMonth = String(row.str_month || "").trim();
-                const rawDay = String(row.str_day || "").trim();
+                const rawDay = String(row.day ?? row.str_day ?? "").trim();
                 const month = rawMonth ? rawMonth.padStart(2, "0") : "";
                 const day = rawDay ? rawDay.padStart(2, "0") : "";
                 deviationBest = {
@@ -3743,7 +3749,7 @@
               if (!Number.isFinite(value)) return;
               if (!extremeBest || value > extremeBest.value) {
                 const rawMonth = String(row.str_month || "").trim();
-                const rawDay = String(row.str_day || "").trim();
+                const rawDay = String(row.day ?? row.str_day ?? "").trim();
                 const month = rawMonth ? rawMonth.padStart(2, "0") : "";
                 const day = rawDay ? rawDay.padStart(2, "0") : "";
                 extremeBest = {
@@ -3751,12 +3757,12 @@
                   value,
                   eventDate: month && day ? `${year}-${month}-${day}` : String(year),
                   extremeKind: kind,
-                  sourceField: `${prefix} 실측조위`
+                  sourceField: prefix.replace(/_tide$/, "_level")
                 };
               }
             });
           });
-          if (!deviationBest || !extremeBest) {
+          if (!deviationBest || !extremeBest || extremeBest.value < 0) {
             throw new Error(`${year}년 ${rows.length}행 수신했으나 조위·편차 필드 판독 실패 (필드: ${Object.keys(rows[0] || {}).slice(0, 20).join(", ")})`);
           }
           return {
@@ -3844,7 +3850,7 @@
         };
         window.addEventListener("message", handleRequest);
         update("SKAPA 프로그램에 연결을 요청하고 있습니다…");
-        post({ type: READY, version: "3.3.1" });
+        post({ type: READY, version: "3.3.1", protocol: 2 });
         setTimeout(() => {
           if (msg.textContent === "SKAPA 프로그램에 연결을 요청하고 있습니다…") update("SKAPA 연결 응답 없음. SKAPA에서 바다누리 화면을 다시 열어주세요.", "#c24141");
         }, 5000);
@@ -3899,7 +3905,7 @@
         link.addEventListener("click", (event) => {
           event.preventDefault();
           setBadanuriLinkStatus("통합 자료전송 버튼을 클릭하지 말고 브라우저 즐겨찾기 막대로 끌어다 놓으세요.", "pending");
-          showToast("‘SKAPA 자료전송 v3.3.1’을 즐겨찾기 막대로 끌어다 놓으세요.");
+          showToast("‘SKAPA 자료전송 v3.3.1 (신규 연동)’을 즐겨찾기 막대로 끌어다 놓으세요.");
         });
       }
       function openBadanuriBridge(pageUrl, pageLabel) {
@@ -3914,15 +3920,15 @@
           setBadanuriLinkStatus("팝업이 차단되었습니다. 브라우저에서 이 파일의 팝업을 허용하세요.", "error");
           return;
         }
-        setBadanuriLinkStatus(`${pageLabel}이 열렸습니다. 바다누리에서 ‘SKAPA 자료전송 v3.3.1’ 즐겨찾기를 누르세요.`, "pending");
+        setBadanuriLinkStatus(`${pageLabel}이 열렸습니다. 바다누리에서 ‘SKAPA 자료전송 v3.3.1 (신규 연동)’ 즐겨찾기를 누르세요.`, "pending");
       }
 
       function handleBadanuriBridgeMessage(event) {
         if (event.origin !== BADANURI_ORIGIN || !badanuriBridgeWindow || event.source !== badanuriBridgeWindow) return;
         const data = event.data || {};
         if (data.type === "SKAPA_BADANURI_BRIDGE_READY") {
-          if (data.version !== VERSION) {
-            setBadanuriLinkStatus("이전 즐겨찾기입니다. SKAPA 자료전송 v3.3.1을 다시 등록하세요.", "error");
+          if (data.version !== VERSION || data.protocol !== 2) {
+            setBadanuriLinkStatus("이전 즐겨찾기입니다. SKAPA 자료전송 v3.3.1 (신규 연동)을 다시 등록하세요.", "error");
             return;
           }
           const range = selectedObservationRange();
@@ -3958,13 +3964,13 @@
           setBadanuriLinkStatus("전송자료의 관측소 또는 조회기간이 현재 선택값과 다릅니다.", "error");
           return;
         }
-        const completeSeries = series => Array.isArray(series) &&
+        const completeSeries = (series, upperLimit) => Array.isArray(series) &&
           series.length === range.endYear - range.startYear + 1 &&
           series.every((item, i) => item?.year === range.startYear + i &&
-            Number.isFinite(item.value) && item.value >= 0 && item.value < 1000);
+            Number.isFinite(item.value) && item.value >= 0 && item.value < upperLimit);
         const validExtreme = data.extreme;
         const validDeviation = data.deviation;
-        if (!completeSeries(validExtreme) || !completeSeries(validDeviation)) {
+        if (!completeSeries(validExtreme, 2000) || !completeSeries(validDeviation, 1000)) {
           setBadanuriLinkStatus("연도 누락·중복 또는 조위·편차 범위 오류로 전송을 취소했습니다. 기존 값을 유지합니다.", "error");
           return;
         }
@@ -4150,7 +4156,7 @@
         $("extremeSeriesMeta").textContent = `${startYear}–${endYear} · 화면 연계 대기 · cm`;
         $("deviationSeriesMeta").textContent = `${startYear}–${endYear} · 화면 연계 대기 · cm`;
         setStationDataStatus(`${stationName} · 바다누리 통합 자료전송이 필요합니다.`, "pending");
-        setBadanuriLinkStatus("필요한 바다누리 자료화면을 연 다음 즐겨찾기의 ‘SKAPA 자료전송 v3.3.1’을 누르세요.", "pending");
+        setBadanuriLinkStatus("필요한 바다누리 자료화면을 연 다음 즐겨찾기의 ‘SKAPA 자료전송 v3.3.1 (신규 연동)’을 누르세요.", "pending");
         markDesignReviewRequired();
         saveState();
       }
