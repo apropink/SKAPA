@@ -5750,7 +5750,7 @@
                       </div>
                       <input id="waveStationName" type="hidden" />
                       <input id="waveStationBasis" type="hidden" />
-                      <p class="card-subtitle" id="waveStationHint">조사기간과 기간조회 확인 이력을 고려한 뒤 기준 ASOS에서 가까운 부이를 적용합니다.</p>
+                      <p class="card-subtitle" id="waveStationHint">해양기상부이와 파고부이 모두 유의파고를 관측합니다. 조사기간의 기간조회 이력과 기준 ASOS에서의 거리를 고려해 자동 지정합니다.</p>
                       <p class="card-subtitle" id="waveSelectionStatus" role="status"></p>
                       <div class="wave-api-actions">
                         <button class="weather-button primary" id="loadWaveStations" type="button">부이 목록 불러오기</button>
@@ -6768,7 +6768,7 @@
       function readWeatherSettings(){
         const settings=Object.fromEntries([...weatherSettingsFields,...waveStationFields].map(key=>[key,$(key).value]));
         return {
-          ...settings,multiStations:$("multiStations").checked,stationPeriods:sharedSettingsPeriods(settings),
+          ...settings,waveStationType:selectedBuoyType(),multiStations:$("multiStations").checked,stationPeriods:sharedSettingsPeriods(settings),
           sharedStationPeriods:sharedPeriods(),pmLinks,pmOverrides
         };
       }
@@ -6779,7 +6779,7 @@
         $("waveStationMode").value=settings.waveStationMode==="auto"||(!settings.waveStationMode&&!code)?"auto":"manual";
         $("waveStationBasis").value=/^\d+$/.test(settings.waveStationBasis??"")?settings.waveStationBasis:"";
         $("waveStationName").value=code?String(settings.waveStationName||""):"";
-        waveStationOptions(code,$("waveStationName").value);
+        waveStationOptions(code,$("waveStationName").value,settings.waveStationType);
         $("waveFetchStatus").textContent="";
         weatherSettingsFields.forEach(key=>{
           const value=settings[key];
@@ -7910,7 +7910,7 @@
         const finding=wavePeriodFinding(item,start,end);
         if(finding==="available")return "기간조회 자료 확인(일부)";
         if(finding==="empty")return "점검 기간의 관측 행 0건 확인";
-        return item.type==="C"?"파고부이 기간조회 미확인":"";
+        return item.type==="C"?"파고부이 · 시각별 기간조회 미확인":"";
       }
       function applyBuoyOpenDates(stations){
         for(const item of stations){
@@ -7922,11 +7922,19 @@
           item.openYear=stationOpenYear(date);
         }
       }
-      function waveStationOptions(code="",name=""){
+      function selectedBuoyType(){
+        return $("waveStation").selectedOptions[0]?.dataset.buoyType||"";
+      }
+      function waveStationOptions(code="",name="",savedType=""){
         const list=$("waveStation");
         const stations=[...waveStations];
-        if(code&&!stations.some(item=>item.code===code))stations.push({code,name});
-        list.replaceChildren(new Option("부이 관측소 선택",""),...stations.map(item=>new Option(waveStationLabel(item),item.code)));
+        const type=savedType||(list.value===code?selectedBuoyType():"");
+        if(code&&!stations.some(item=>item.code===code))stations.push({code,name,type});
+        list.replaceChildren(new Option("부이 관측소 선택",""),...stations.map(item=>{
+          const option=new Option(waveStationLabel(item),item.code);
+          if(Object.hasOwn(waveStationTypes,item.type))option.dataset.buoyType=item.type;
+          return option;
+        }));
         list.value=code;
       }
       function setWaveStation(code,name=""){
@@ -8086,7 +8094,8 @@
         const label=data.months.length?"파랑 자료 집계 완료":"파랑 자료 없음";
         const empty=data.gaps.filter(message=>message.includes("관측 행 0건")).length;
         const total=(data.end-data.start+1)*12;
-        const coverage=`${label} · 부이 ${data.code} · ${data.months.length}/${total}개월${data.gaps.length?` · 누락 ${data.gaps.length}개월`:""}${waveCoverageLine(data)}`;
+        const coverage=`${label} · 부이 ${data.code} · ${data.months.length}/${total}개월${waveCoverageLine(data)}`;
+        if(data.rangeUnchecked)return `${coverage} · 파고부이 시각별 기간조회 미확인 · 조사기간 자료 산정 보류`;
         return empty?`${coverage} · 관측 행 없음 ${empty}개월. 조사기간에 관측 이력이 있는 부이를 직접 지정할 수 있습니다.`:coverage;
       }
       function waveSummary(data=currentWaveData(),type=$("seaWorkType").value){
@@ -8232,10 +8241,23 @@
             return {name,message:(error.message||"조회 실패").replaceAll(key,"[숨김]"),valid:0};
           }
         }));
-        if(results.some(result=>result.valid))recordWavePeriodEvidence(code,prefix,true);
+        if(results[0].valid)recordWavePeriodEvidence(code,prefix,true);
         else if(results[0].empty)recordWavePeriodEvidence(code,prefix,false);
         const difference=!results[0].valid&&results[1].valid?" · 1일 조회에서만 자료 확인. API의 기간 범위를 확인하세요.":"";
-        status.textContent=`${label} · ${results.map(result=>`${result.name}: ${result.message}`).join(" / ")}${difference}`;
+        let snapshot="";
+        if(selectedBuoyType()==="C"&&results[0].empty){
+          const time=prefix+"151200";
+          const snapshotUrl=apiUrl("typ01/url/sea_obs.php",{stn:code,tm:time,disp:1},key);
+          try{
+            const payload=await fetchKma(snapshotUrl,true);
+            const row=Array.isArray(payload)?payload.find(item=>String(pick(item,"TP"))==="C"&&
+              normalizedStationCode(pick(item,"STN_ID","STN"))===normalizedStationCode(code)&&String(pick(item,"TM"))===time):null;
+            const height=waveValue(pick(row,"WH"));
+            snapshot=height===null?" · 종합관측 단일 시각: 유효 파고 미확인":
+              ` · 종합관측 15일 12시: 유의파고 ${height} m. 해당 시각의 자료만 확인했습니다.`;
+          }catch{snapshot=" · 종합관측 단일 시각 점검 실패";}
+        }
+        status.textContent=`${label} · ${results.map(result=>`${result.name}: ${result.message}`).join(" / ")}${difference}${snapshot}`;
       }));
       for(const id of ["recentStart","recentEnd"])$(id).addEventListener("change",()=>{$("waveCheckStatus").hidden=true;});
       function planWaveLoad(mode){
@@ -8254,15 +8276,21 @@
           return !entry||entry.incomplete||entry.bargeValid!==entry.records||
             type==="dcm"&&entry.dcmUsesTp!==true;
         });
-        return {query,months,cached,tasks};
+        const buoyType=selectedBuoyType();
+        const probe=tasks.length>0&&buoyType==="C"&&!cached.size&&
+          wavePeriodFinding({code},start,end)!=="available";
+        const latest=time=>time.year*100+time.month;
+        const currentMonth=Number(kstStamp().slice(0,6));
+        const sample=probe?(tasks.filter(task=>latest(task)<currentMonth).at(-1)||tasks.at(-1)):null;
+        return {query,months,cached,tasks,sample,requestCount:sample?1:tasks.length};
       }
       async function loadWaveData(plan,key,progress={}){
-        const {query,tasks,months,cached}=plan;
+        const {query,tasks,months,cached,sample}=plan;
         const {code}=query;
-        let done=0;
+        let done=0,planned=plan.requestCount;
         const gaps=[];
-        if(tasks.length)$("waveFetchStatus").textContent=`파랑 자료 조회 중 · 0/${tasks.length}개월`;
-        const results=await mapLimit(tasks,2,async ({year,month})=>{
+        if(planned)$("waveFetchStatus").textContent=`파랑 자료 조회 중 · 0/${planned}개월`;
+        async function loadMonth({year,month}){
           const label=`${year}년 ${month}월 파랑`,prefix=`${year}${String(month).padStart(2,"0")}`;
           const last=daysInMonth(year,month),finish=progress.start?.(),requestKey=`wave:${code}:${prefix}`;
           const url=wavePeriodUrl(code,`${prefix}010000`,`${prefix}${last}2359`,key);
@@ -8283,9 +8311,21 @@
             progress.step?.(label,true);
             return message;
           }finally{
-            $("waveFetchStatus").textContent=`파랑 자료 조회 중 · ${++done}/${tasks.length}개월`;
+            $("waveFetchStatus").textContent=`파랑 자료 조회 중 · ${++done}/${planned}개월`;
           }
-        });
+        }
+        let rangeUnchecked=false,results;
+        if(sample){
+          const first=await loadMonth(sample);
+          results=[first];
+          if(typeof first==="string"){
+            rangeUnchecked=true;
+          }else if(tasks.length>1){
+            progress.extend?.(tasks.length-1);
+            planned=tasks.length;
+            results.push(...await mapLimit(tasks.filter(task=>task!==sample),2,loadMonth));
+          }
+        }else results=await mapLimit(tasks,2,loadMonth);
         if(JSON.stringify(waveQuery())!==JSON.stringify(query))throw new Error("조회 중 부이 관측소 또는 기간이 변경되었습니다. 다시 불러오세요.");
         results.forEach(result=>{
           if(typeof result==="string")gaps.push(result);
@@ -8296,7 +8336,7 @@
               (!result.incomplete||previous.incomplete))cached.set(monthKey,result);
           }
         });
-        const data={...query,months:months.map(({year,month})=>cached.get(`${year}-${month}`)).filter(Boolean),gaps};
+        const data={...query,months:months.map(({year,month})=>cached.get(`${year}-${month}`)).filter(Boolean),gaps,rangeUnchecked};
         state.waveData=data;
         $("waveFetchStatus").textContent=waveFetchSummary(data);
         return data;
@@ -8324,7 +8364,7 @@
           const badge=document.createElement("span");
           return {label,total,done:0,failed:0,active:new Set(),outcome:"대기",badge};
         });
-        const total=groups.reduce((n,group)=>n+group.total,0);
+        let total=groups.reduce((n,group)=>n+group.total,0);
         panel.hidden=false;
         health.replaceChildren(...groups.map(group=>group.badge));
         bar.max=Math.max(1,total);
@@ -8353,6 +8393,13 @@
         render();
         const timer=setInterval(render,1000);
         return {
+          extend(label,count){
+            const group=groups.find(item=>item.label===label);
+            group.total+=count;
+            total+=count;
+            bar.max=Math.max(1,total);
+            render();
+          },
           start(label,queued=false){
             const group=groups.find(item=>item.label===label);
             const request={started:queued?null:Date.now()};
@@ -8836,8 +8883,8 @@
           return failedOnly?failedKeys.has(`pm:${key}`):
             saved?.observedHours!==daysInMonth(year,month)*24;
         });
-        const total=yearbookQueue.length+dailyQueue.length+pmQueue.length+(wavePlan?.tasks.length||0);let done=0,failedRequests=0;
-        const tracker=trackWeatherRequests("annualRequestProgress",{"기상연보":yearbookQueue.length,"ASOS 일자료":dailyQueue.length,"PM10 월별":pmQueue.length,"파랑 월별":wavePlan?.tasks.length||0});
+        let total=yearbookQueue.length+dailyQueue.length+pmQueue.length+(wavePlan?.requestCount||0),done=0,failedRequests=0;
+        const tracker=trackWeatherRequests("annualRequestProgress",{"기상연보":yearbookQueue.length,"ASOS 일자료":dailyQueue.length,"PM10 월별":pmQueue.length,"파랑 월별":wavePlan?.requestCount||0});
         const step=(label,failed=false)=>{scheduleWeatherCacheSave();if(failed)failedRequests++;setProgress("annualLoadProgress",++done,total,`${label}${failed?" · 응답 실패(다음 자료 계속)":""}`,failed?"error":"");};
         const onRetry=(label,attempt,delay)=>setProgress("annualLoadProgress",done,total,`${label} · ${(delay/1000).toFixed(1)}초 뒤 재요청 ${attempt}/3회`);
         setProgress("annualLoadProgress",0,total,failedOnly?"실패 자료만 다시 요청하는 중":"기상자료를 불러오는 중");
@@ -8891,6 +8938,7 @@
           await pmRequests;
           const waveData=wavePlan?await loadWaveData(wavePlan,kmaKey,{
             start:()=>tracker.start("파랑 월별",true),
+            extend:count=>{total+=count;tracker.extend("파랑 월별",count);},
             onRetry,step,
             onSuccess:retry?markAnnualRetrySuccess:undefined,
             onError:(message,requestKey)=>{
