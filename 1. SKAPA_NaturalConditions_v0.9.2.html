@@ -5530,7 +5530,7 @@
     .station-map-detail[hidden] { display: none; }
     .station-map-credit { color: #526980; }
     #waveSettings { margin-top: 12px; border: 1px solid var(--line); border-radius: 11px; padding: 12px; }
-    .wave-fileset-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    .wave-fileset-actions { display: grid; }
     .wave-fileset-actions .weather-button { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; line-height: 1.25; text-align: center; white-space: normal; text-decoration: none; }
     #waveAudit[hidden], #waveSettings[hidden] { display: none; }
     #waveAudit .weather-table { min-width: 0; }
@@ -5746,7 +5746,6 @@
                   <div class="no-print" id="waveSettings" hidden>
                     <div class="wave-fileset-actions">
                       <a class="weather-button" href="https://data.kma.go.kr/data/sea/selectFargoBuoyRltmList.do?pgmNo=55" target="_blank" rel="noopener noreferrer">파고부이 파일셋 바로가기</a>
-                      <a class="weather-button" href="https://data.kma.go.kr/data/sea/selectBuoyRltmList.do?pgmNo=52" target="_blank" rel="noopener noreferrer">해양기상부이 자료 바로가기</a>
                     </div>
                     <p class="card-subtitle">부이마다 적용 연도를 정하고 해당 지점의 시간자료(HR)를 올리세요. 같은 연도에는 한 부이만 적용합니다. 부이별 파일을 한 번에 올리면 해당 부이의 적용 파일이 교체됩니다.</p>
                     <div class="wave-source-fields">
